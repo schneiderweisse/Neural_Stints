@@ -4,8 +4,8 @@ Versão pública do painel, com tudo o que o painel completo (`dashboard/`) tem,
 
 | Aba | O que mostra |
 |---|---|
-| Corridas gravadas | Os GPs de Las Vegas e de São Paulo de 2026 e o GP da Alemanha de 2019, gravados do feed oficial pelo f1-dash, com cronometragem, pneus, setores e tempos de volta. Dá para arrastar o momento ou apertar Reproduzir. Nas corridas de 2026 aparecem as previsões que a rede fez ao vivo: na cronometragem (a previsão da última volta, com o erro, e a da volta atual), na comparação de dois pilotos e nos duelos (em quantas voltas um carro deve chegar a menos de 1 s do outro, com o que aconteceu de fato). |
-| Replay | A corrida de Las Vegas em time-lapse no mapa, pela telemetria, acompanhando um piloto: mais lenta e com zoom nos duelos, com bandeiras, box e mensagens do race control. No modo **Duelos previstos pela rede**, cada duelo que a rede previu é reproduzido desde a volta da previsão, com o gap previsto contra o real. |
+| Corridas gravadas | Os GPs do Catar, de Las Vegas e de São Paulo de 2026 e o GP da Alemanha de 2019, gravados do feed oficial pelo f1-dash, com cronometragem, pneus, setores e tempos de volta. Dá para arrastar o momento ou apertar Reproduzir. Nas corridas de 2026 aparecem as previsões que a rede fez ao vivo: na cronometragem (a previsão da última volta, com o erro, e a da volta atual), na comparação de dois pilotos e nos duelos (em quantas voltas um carro deve chegar a menos de 1 s do outro, com o que aconteceu de fato). |
+| Replay | As corridas do Catar e de Las Vegas em time-lapse no mapa, pela telemetria, acompanhando um piloto: mais lenta e com zoom nos duelos, com bandeiras, box e mensagens do race control. No modo **Duelos previstos pela rede**, cada duelo que a rede previu é reproduzido desde a volta da previsão, com o gap previsto contra o real. |
 | Stints | Um stint de um piloto (o médio de Verstappen em Las Vegas, por exemplo): os tempos de volta reais e a projeção da rede, feita no começo do stint, volta a volta ou a partir de uma volta escolhida, com a degradação real e a projetada. Nas corridas ao vivo e nas de validação e teste. |
 | LSTM | O modelo ao vivo por dentro: a arquitetura com as dimensões reais, os pesos por portão, os embeddings, as curvas de treino com a parada antecipada, a busca de hiperparâmetros e a avaliação contra a GRU e o ingênuo, inclusive o erro ao vivo em Las Vegas. |
 | GRU | O primeiro modelo, usado ao vivo em São Paulo (média de 5 sementes), contra o baseline ingênuo nas corridas de validação e teste de 2026. |
@@ -20,13 +20,13 @@ Ficam só no painel completo a leitura do f1-dash durante as sessões (aba Ao Vi
 | `app.py` | Entrada da demo: cabeçalho, as seis seções e o rodapé. |
 | `index.html` | Carrega o stlite e monta o app a partir de `app.zip`. |
 | `build.py` | `export` gera `files/`; `site` monta o site estático. |
-| `files/` | Dados enxutos da demo (commitados, ~13 MB): runs da GRU e do ingênuo; o da LSTM com as previsões enxutas, o histórico, a ficha do modelo (`model_card.json`) e o resumo da busca de hiperparâmetros; voltas das corridas de validação e teste; as reproduções das três corridas a cada 30 s; as previsões ao vivo das corridas de 2026 (e as refeitas de Las Vegas); os dois arquivos da aba Replay e o logo da UnB. |
+| `files/` | Dados enxutos da demo (commitados, ~18 MB): runs da GRU e do ingênuo; o da LSTM com as previsões enxutas, o histórico, a ficha do modelo (`model_card.json`) e o resumo da busca de hiperparâmetros; voltas das corridas de validação e teste; as reproduções das quatro corridas a cada 30 s; as previsões ao vivo das corridas de 2026 (e as refeitas de Las Vegas); os dois arquivos de cada corrida da aba Replay e o logo da UnB. |
 
 O cabeçalho usa "F1" em texto, e não o logo da Fórmula 1, que é marca registrada. O logo da UnB vai em `files/assets/`.
 
 ## Atualizar
 
-A partir da pasta `Neural_Stints`. Os dados da aba Replay vêm antes do export (depois de uma corrida nova, com a telemetria baixada):
+A partir da pasta `Neural_Stints`. Os dados da aba Replay vêm antes do export, para cada corrida nova, com a telemetria baixada (`py pipeline/fetch_telemetry.py 2026 --event "<GP>"`). Para o Catar, troque o GP por "Qatar Grand Prix" e a sessão por `2026_lusail_race`; a corrida nova entra em `REPLAY_SESSIONS` do `build.py`. O `--once` só é preciso se faltarem previsões feitas ao vivo:
 
 ```bash
 .venv/Scripts/python -m modeling.model_card runs/lstm_20261120_ens5   # ficha do modelo (aba LSTM), depois de um modelo novo

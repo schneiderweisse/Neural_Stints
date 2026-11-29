@@ -14,6 +14,9 @@ RACE_REPORT = "https://github.com/schneiderweisse/Neural_Stints/blob/main/docs/r
 # na demo, o que vale dizer de cada corrida gravada, embaixo das previsões
 DEMO_NOTES = {
     "2026_interlagos_race": f" Análise completa no [relatório da corrida]({RACE_REPORT}).",
+    "2026_lusail_race": " Corrida gravada inteira, com previsões a partir da volta 2. A referência de cada piloto (a melhor "
+                        "volta seca no quali) veio do quali gravado ao vivo na véspera, porque o TracingInsights ainda não "
+                        "o tinha publicado.",
     "2026_las_vegas_race": " A gravação começou na volta 12, com a corrida em andamento, e a maior parte das previsões "
                            "feitas até a volta 22 se perdeu numa queda do previsor. Na aba Replay, os duelos previstos "
                            "usam também as refeitas.",

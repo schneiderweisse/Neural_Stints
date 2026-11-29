@@ -585,6 +585,15 @@ O replay da aba Replay usa a mesma conta com as previsões da LSTM com regulamen
 | Duelo que começa (1–5 s; a rede prevê a chegada a menos de 1 s) | 158 | 45 | 3 | 86% aconteceram, 94% delas dentro da janela de 80% |
 | Duelo em curso (menos de 1 s; a rede prevê se o de trás passa) | 318 | 114 com ultrapassagem e 156 sem | 48 | 66% das ultrapassagens previstas aconteceram; 43% dos "segura" se confirmaram; acerto de 53% |
 
+No Catar (29/11), com a corrida gravada inteira e as previsões feitas ao vivo desde a volta 2:
+
+| Tipo | Situações (voltas) | Previstas | Sem desfecho | Resultado |
+|---|---|---|---|---|
+| Duelo que começa | 415 | 121 | 37 | 74% aconteceram, 95% delas dentro da janela de 80% (por episódio: 77% de 31) |
+| Duelo em curso | 147 | 41 com ultrapassagem e 8 sem | 98 | 54% das ultrapassagens previstas aconteceram; acerto de 51%, contra 55% de ultrapassagens; Brier 0,262 × 0,247 da taxa fixa |
+
+As paradas deixaram muitos duelos em curso sem desfecho. De novo, a chance de ultrapassagem não informa mais que a taxa média.
+
 - **Duelo em curso:** a chance de ultrapassagem é P(gap na linha abaixo de 0) na mesma normal da projeção.
 - **Contra a taxa base:** em 61% das 270 situações com desfecho, o carro de trás passou nas 10 voltas seguintes. Prever sempre ultrapassagem acertaria mais que a rede. O Brier da chance foi de 0,251, contra 0,238 da taxa fixa.
 - **Por faixa de chance** (263 voltas):

@@ -457,7 +457,7 @@ function predHint() {
   const so = F.summary_ongoing_origins, b = F.brier_ongoing;
   return `Duelos previstos pela rede (${F.run}). Ao fim de cada volta, para um carro a 1–5 s do da frente, a rede projeta o gap ` +
     `das 10 voltas seguintes; o duelo é previsto quando a chance de chegar a menos de 1 s passa de 50%. Em ${M.event} ` +
-    `${M.year} foram ${se.n} duelos previstos (a partir da volta ${F.first_origin}, quando a gravação começou): ${se.aconteceram} ` +
+    `${M.year} foram ${se.n} duelos previstos (a partir da volta ${F.first_origin}): ${se.aconteceram} ` +
     `aconteceram, ${nao} não e ${se.interrompidos} ${se.interrompidos === 1 ? "foi interrompido" : "foram interrompidos"} por parada ou SC. ` +
     `Nos duelos já em curso (menos de 1 s), a rede prevê se o de trás passa: acertou ${Math.round(100 * so.acerto)}% das voltas, ` +
     `e o carro de trás passou em ${Math.round(100 * b.taxa_de_ultrapassagem)}% delas. A rede prevê o ritmo de cada piloto sem ` +

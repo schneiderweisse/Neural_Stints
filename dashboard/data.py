@@ -27,7 +27,9 @@ REPLAY_FILE = "replay.json.gz"   # estados a cada 30 s de uma gravação, feito 
 def recordings() -> list[Path]:
     """Gravações em data/live, da mais recente para a mais antiga; na demo, que não leva o fluxo bruto, as
     reproduções já calculadas (replay.json.gz)."""
-    return sorted(LIVE.glob("*/recording*.jsonl"), reverse=True) or sorted(LIVE.glob(f"*/{REPLAY_FILE}"), reverse=True)
+    # uma parte vazia (o gravador reaberto depois do fim da sessão) não tem estado para reproduzir
+    recs = [p for p in LIVE.glob("*/recording*.jsonl") if p.stat().st_size > 0]
+    return sorted(recs, reverse=True) or sorted(LIVE.glob(f"*/{REPLAY_FILE}"), reverse=True)
 
 
 @st.cache_resource(show_spinner="Reproduzindo a gravação…")
@@ -74,7 +76,7 @@ def run_predictions(run_id: str) -> pd.DataFrame:
     return pd.read_parquet(RUNS / run_id / "predictions.parquet")
 
 
-@st.cache_resource(show_spinner=False)
+@st.cache_resource(ttl=30, show_spinner=False)   # ao vivo, o previsor regrava o arquivo a cada volta
 def session_predictions(session: str) -> pd.DataFrame | None:
     """Previsões de uma corrida ao vivo: as feitas durante a corrida e, nas origens que faltam (perdidas numa
     queda do previsor), as refeitas pelo live.predict --once. A coluna `feita` diz qual é qual."""

@@ -28,17 +28,18 @@ COMPOUND_PT = {"SOFT": "macio", "MEDIUM": "médio", "HARD": "duro"}
 SPLIT_PT = {"val": "validação", "test": "teste"}
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(ttl=60, show_spinner=False)     # a cada minuto, para uma corrida nova aparecer sem reiniciar o painel
 def race_options() -> list[dict]:
     """Corridas ao vivo com previsões e as de validação e teste do run da LSTM mais recente."""
     out = []
-    for p in sorted(data.LIVE.glob("*_race/predictions.parquet"), reverse=True):
+    for p in data.LIVE.glob("*_race/predictions.parquet"):
         info = json.loads((p.parent / "session.json").read_text(encoding="utf-8")) if (p.parent / "session.json").exists() else {}
         year = str(info.get("StartDate", p.parent.name))[:4]
         circuit = (info.get("Meeting") or {}).get("Circuit", {}).get("ShortName") or p.parent.name
         run = str(pd.read_parquet(p, columns=["gru_run"])["gru_run"].iloc[-1])
-        out.append({"kind": "live", "key": p.parent.name, "run": run,
+        out.append({"kind": "live", "key": p.parent.name, "run": run, "date": str(info.get("StartDate", "")),
                     "label": f"{year} {circuit} · ao vivo, {'LSTM' if run.startswith('lstm') else 'GRU'}"})
+    out.sort(key=lambda o: o["date"], reverse=True)          # a corrida ao vivo mais recente primeiro
     lstm = data.runs("lstm")
     if lstm:
         pred = data.run_predictions(lstm[0])
@@ -69,7 +70,7 @@ def live_laps(session: str, preds: pd.DataFrame) -> pd.DataFrame:
     return laps
 
 
-@st.cache_resource(max_entries=8, show_spinner=False)
+@st.cache_resource(max_entries=8, ttl=30, show_spinner=False)   # ao vivo, as voltas e as previsões mudam
 def race_data(kind: str, key: str, run: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     if kind == "live":
         preds = data.session_predictions(key)
@@ -130,7 +131,7 @@ def render() -> None:
         st.info("Não há corridas com previsões: nem gravadas ao vivo em data/live nem runs da LSTM em runs/.")
         return
     labels = [o["label"] for o in options]
-    default = next((i for i, o in enumerate(options) if o["key"] == "2026_las_vegas_race"), 0)
+    default = 0                                                # a corrida ao vivo mais recente
     c1, c2, c3 = st.columns([2, 1, 2])
     race = options[labels.index(c1.selectbox("Corrida", labels, index=default, key="stint_race"))]
     laps, preds = race_data(race["kind"], race["key"], race["run"])

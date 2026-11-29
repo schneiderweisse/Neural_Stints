@@ -2,6 +2,36 @@
 
 Registro do que foi feito e decidido em cada dia de trabalho, da entrada mais recente para a mais antiga.
 
+## 29 de novembro de 2026
+
+### GP do Catar ao vivo, Replay e Stints
+
+- **Quali (28/11):** o f1-dash, o gravador e o leitor rodaram no quali (`data/live/2026_lusail_qualifying`).
+- **Corrida (29/11):** gravada inteira, das voltas 1 a 57 dos 22 pilotos, com a LSTM prevendo da volta 2 à 56 (1.066 origens).
+  - A referência de cada piloto veio do quali gravado na véspera ("referência: live"), porque o TracingInsights ainda não tinha publicado o quali.
+  - Antonelli venceu, 31,5 s à frente de Russell; Piastri, Verstappen e Norris completaram os cinco primeiros.
+- **Erro ao vivo:** MAE de 0,613 s em 8.561 voltas limpas previstas, com cobertura de 74% (em Las Vegas: 0,637 s e 83%).
+- **Uma falha no gravador:** ele não troca de sessão sozinho. Ficou gravando no arquivo do quali até ser reaberto, 7 minutos antes da largada. O leitor troca sozinho.
+  - Depois da corrida, quando o f1-dash perdeu a conexão, o gravador abriu uma segunda parte (`recording_2.jsonl`), que ficou vazia por um tempo.
+  - O painel e o `demo/build.py` agora ignoram as partes vazias; antes, abrir uma delas na aba Ao Vivo daria erro.
+- **Painel:** desta vez rodou num terminal, e não no painel do app, e foi aberto no Chrome. Um servidor que é do app para quando o painel do navegador fecha.
+- **Replay (`pipeline/race_replay.py`):** a telemetria do TracingInsights saiu no mesmo dia (1.166 voltas, 147 MB).
+  - **Conferência:** o intervalo na linha fica a 0,042 s (mediana) dos gaps oficiais gravados ao vivo, com p90 de 0,27 s, e o "menos de 1 s" concorda em 96% dos casos. Nos fins de setor, a ordem bate com a oficial em 97% dos pares a menos de 0,5 s. A classificação bate com a oficial.
+  - **A corrida:** foi menos disputada na frente que a de Las Vegas. A P1 ficou a menos de 1 s em 29% do tempo com bandeira verde (86% em Las Vegas), e o líder mudou 5 vezes na linha.
+- **Duelos previstos (`modeling/duel_replay.py`):**
+  - **Que começam:** 47 episódios; 77% dos que tiveram desfecho aconteceram, 92% deles dentro da janela.
+  - **Em curso:** acerto de 51% por volta, contra 55% de ultrapassagens, e Brier de 0,262 contra 0,247. Como em Las Vegas, a chance de ultrapassagem não ajuda.
+  - **Sem desfecho:** as paradas deixaram muitos duelos sem desfecho (98 de 147 voltas em curso).
+- **Stints:** a aba mostra o Catar sem mudança de código, porque lê as corridas ao vivo de `data/live`.
+  - **Atualização:** a lista de corridas ficava em cache para sempre (o painel foi aberto antes de existirem as previsões do Catar). Agora ela se atualiza a cada minuto, e as previsões ao vivo, a cada 30 s.
+  - **Corrida padrão:** a mais recente, pela data da sessão.
+  - **Exemplo:** Antonelli no stint 2 de duro (voltas 12–35). A projeção feita no começo do stint ficou 0,66 s abaixo do real em média, com cobertura de 77%.
+- **Textos que valiam só para Las Vegas:** a legenda do Replay agora dá a precisão das duas corridas, e a apresentação dos duelos previstos não diz mais "quando a gravação começou".
+- **Demo:** o Catar entrou em Corridas gravadas (com a nota sobre a referência), no Replay e na aba Stints.
+  - **Tamanho:** `demo/files` passou para ~18 MB, e o `app.zip`, para 13 MB.
+  - **Conferido:** as três seções abrem no Catar, na demo servida localmente.
+- **Aviso do Streamlit:** `st.components.v1.html`, que o player do Replay usa, vai ser trocado por `st.iframe`. Por enquanto funciona, aqui e na demo.
+
 ## 27 de novembro de 2026
 
 ### Aba LSTM: o modelo ao vivo por dentro

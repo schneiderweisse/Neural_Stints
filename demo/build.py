@@ -38,7 +38,7 @@ CODE = ["dashboard/__init__.py", "dashboard/data.py", "dashboard/layout.py", "da
         "live/__init__.py", "live/feed.py",
         "live/laps.py", "modeling/__init__.py", "modeling/duels.py", "modeling/figures.py"]
 RUN_FILES = ["config.json", "metrics.json", "history.csv", "predictions.parquet"]
-REPLAY_SESSIONS = ["2026_las_vegas_race", "2026_interlagos_race", "2019_hockenheim_race"]
+REPLAY_SESSIONS = ["2026_lusail_race", "2026_las_vegas_race", "2026_interlagos_race", "2019_hockenheim_race"]
 RACE_REPLAYS = ROOT / "data" / "processed" / "replay"     # aba Replay: corrida pela telemetria e duelos previstos
 PREDICTION_COLUMNS = ["driver", "t", "h", "lap", "time_p10", "time_p50", "time_p90", "time_real", "clean", "gru_run"]
 # run da LSTM (abas LSTM e Stints): as previsões só com o que as abas usam, a ficha do modelo e a busca de hiperparâmetros
@@ -92,7 +92,7 @@ def recording_parts(src: Path) -> list[Path]:
     def part(path: Path) -> int:
         m = re.search(r"_(\d+)$", path.stem)
         return int(m.group(1)) if m else 1
-    return sorted(src.glob("recording*.jsonl"), key=part)
+    return sorted((p for p in src.glob("recording*.jsonl") if p.stat().st_size > 0), key=part)   # sem as partes vazias
 
 
 def heartbeat(state: dict) -> float | None:

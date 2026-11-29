@@ -29,8 +29,9 @@ layout.inject_css()
 layout.header(layout.F1_MARK, layout.logo("unb_logo", 44, "Universidade de Brasília", HERE / "assets"))
 st.markdown(f"<div class='demo-note'>Demonstração do painel, rodando inteiramente no navegador, com tudo o que o "
             "painel completo tem, menos a parte ao vivo (a leitura do feed durante as sessões e o mapa ao vivo). "
-            "Em <b>Corridas gravadas</b>, os GPs de Las Vegas e de São Paulo de 2026, com as previsões que a rede fez ao "
-            "vivo a cada volta, e o GP da Alemanha de 2019. Em <b>Replay</b>, a corrida de Las Vegas em time-lapse no mapa, "
+            "Em <b>Corridas gravadas</b>, os GPs do Catar, de Las Vegas e de São Paulo de 2026, com as previsões que a rede "
+            "fez ao vivo a cada volta, e o GP da Alemanha de 2019. Em <b>Replay</b>, as corridas do Catar e de Las Vegas em "
+            "time-lapse no mapa, "
             "pela telemetria, acompanhando um piloto, e os duelos que a rede previu, com o que aconteceu de fato. "
             "Em <b>Stints</b>, um stint de um piloto (o médio de Verstappen em Las Vegas, por exemplo), com os tempos reais "
             "e a projeção da rede. <b>LSTM</b> abre o modelo ao vivo: arquitetura, portões, embeddings, treino e "

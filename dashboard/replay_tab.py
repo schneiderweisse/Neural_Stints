@@ -92,9 +92,9 @@ def render() -> None:
                                 dp.stat().st_mtime if dp.exists() else 0.0), height=1000, scrolling=True)
     st.caption("Telemetria do TracingInsights. Cada carro fica no traçado na fração da volta que ele já percorreu (no pit "
                "lane, no x/y real). O intervalo é o tempo que o carro de trás leva até onde o da frente está: na linha de "
-               "chegada, ele fica a 0,03 s (mediana) do gap oficial; no meio da volta, a ~0,1 s, então carros a menos de "
-               "~0,3 s podem aparecer trocados por alguns segundos (a ordem bate com a oficial nos fins de setor em ~93% "
-               "dos pares a menos de 0,5 s). Duelo: menos que o corte "
+               "chegada, ele fica a 0,03–0,04 s (mediana) do gap oficial em Las Vegas e no Catar; no meio da volta, a "
+               "~0,1 s, então carros a menos de ~0,3 s podem aparecer trocados por alguns segundos (nos fins de setor, a "
+               "ordem bate com a oficial em 90–97% dos pares a menos de 0,5 s). Duelo: menos que o corte "
                "para o carro da frente ou de trás, com bandeira verde ou amarela local, fora do box. Sob SC, VSC e bandeira "
                "vermelha, os carros andam juntos por regra, então não conta. Espaço toca e pausa; as setas avançam e "
                "voltam uma volta.")

@@ -122,7 +122,7 @@ O painel tem sete abas: **Ao Vivo** (a sessão atual pelo f1-dash, ou uma sessã
 
 O cabeçalho mostra os logos da F1 e da UnB se os arquivos estiverem em `dashboard/assets/` (ver o README da pasta). Por serem marcas registradas, eles ficam fora do git.
 
-A demo pública em `demo/` tem tudo o que o painel tem, menos a parte ao vivo (a leitura do f1-dash e a aba Mapa): a reprodução dos GPs de Las Vegas e de São Paulo de 2026 (com as previsões feitas ao vivo) e da corrida de 2019, o Replay de Las Vegas com os duelos previstos pela rede e o ajuste do modelo. Ela roda no navegador com stlite e é publicada no GitHub Pages. No lugar do logo da F1, o cabeçalho dela tem "F1" em texto. Como montar e atualizar: [demo/README.md](demo/README.md).
+A demo pública em `demo/` tem tudo o que o painel tem, menos a parte ao vivo (a leitura do f1-dash e a aba Mapa): a reprodução dos GPs do Catar, de Las Vegas e de São Paulo de 2026 (com as previsões feitas ao vivo) e da corrida de 2019, o Replay do Catar e de Las Vegas com os duelos previstos pela rede e o ajuste do modelo. Ela roda no navegador com stlite e é publicada no GitHub Pages. No lugar do logo da F1, o cabeçalho dela tem "F1" em texto. Como montar e atualizar: [demo/README.md](demo/README.md).
 
 Se o leitor for reiniciado no meio da sessão, ele retoma o histórico já gravado. O `live/history.py` transforma esse histórico nas variáveis do treino, usando as mesmas funções do pipeline.
 
@@ -153,7 +153,7 @@ Entrega prevista para o início de dezembro de 2026. Horários de Brasília. O G
 
 ✅ concluído · 🔄 em andamento · ⏳ pendente · 🔴 teste ao vivo
 
-*Atualizado em 27 de novembro de 2026.*
+*Atualizado em 29 de novembro de 2026.*
 
 ### Semana 1 · 2 a 8 de novembro · v0 em Interlagos
 
@@ -190,5 +190,6 @@ Entrega prevista para o início de dezembro de 2026. Horários de Brasília. O G
 | Data | Atividade | Status |
 |---|---|---|
 | 23 – 26/11 | Avaliação ao vivo (Interlagos × Las Vegas); backtest do simulador de estratégia contra as paradas reais | ⏳ |
-| 27 – 29/11 | Ablação com telemetria (se houver tempo); figuras finais; redação do relatório | ⏳ |
+| 27 – 29/11 | Ablação com telemetria (se houver tempo); figuras finais (abas LSTM e Stints feitas em 27/11); redação do relatório | 🔄 |
+| Sáb 28 – Dom 29/11 | 🔴 **GP do Catar:** quali gravado ao vivo (a referência da corrida) e a corrida inteira ao vivo com a LSTM; depois, o Replay e os Stints da corrida, também na demo | ✅ |
 | 30/11 – entrega | Revisão do relatório; apresentação com demonstração por replay | ⏳ |

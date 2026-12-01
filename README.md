@@ -149,11 +149,11 @@ Projeto acadêmico e não oficial, sem qualquer vínculo com a Fórmula 1, a FIA
 
 ## Cronograma
 
-Entrega prevista para o início de dezembro de 2026. Horários de Brasília. O GP de São Paulo recebe a primeira versão da rede ao vivo (v0, modelo simplificado); o GP de Las Vegas, a versão final (v1).
+Apresentação em 8 de dezembro de 2026 (terça). Horários de Brasília. O GP de São Paulo recebe a primeira versão da rede ao vivo (v0, modelo simplificado); o GP de Las Vegas, a versão final (v1), que volta a ser testada ao vivo nos GPs do Catar e de Abu Dhabi.
 
-✅ concluído · 🔄 em andamento · ⏳ pendente · 🔴 teste ao vivo
+✅ concluído · 🔄 em andamento · ⏳ pendente · 🔴 teste ao vivo · 🎤 apresentação
 
-*Atualizado em 29 de novembro de 2026.*
+*Atualizado em 1º de dezembro de 2026.*
 
 ### Semana 1 · 2 a 8 de novembro · v0 em Interlagos
 
@@ -185,11 +185,32 @@ Entrega prevista para o início de dezembro de 2026. Horários de Brasília. O G
 | Sáb 21/11 | Quali (01h00), que fornece a referência (TracingInsights, 22 pilotos, puxado em 21/11) | ✅ |
 | Dom 22/11 | 🔴 **GP de Las Vegas (01h00, sábado à noite):** v1 ao vivo e gravação da corrida (gravada a partir da volta 12); depois, a aba Replay (corrida pela telemetria e duelos previstos pela rede), também na demo | ✅ |
 
-### Semanas 4 e 5 · 23 de novembro até a entrega
+### Semana 4 · 23 a 29 de novembro · Catar
 
 | Data | Atividade | Status |
 |---|---|---|
-| 23 – 26/11 | Avaliação ao vivo (Interlagos × Las Vegas); backtest do simulador de estratégia contra as paradas reais | ⏳ |
-| 27 – 29/11 | Ablação com telemetria (se houver tempo); figuras finais (abas LSTM e Stints feitas em 27/11); redação do relatório | 🔄 |
-| Sáb 28 – Dom 29/11 | 🔴 **GP do Catar:** quali gravado ao vivo (a referência da corrida) e a corrida inteira ao vivo com a LSTM; depois, o Replay e os Stints da corrida, também na demo | ✅ |
-| 30/11 – entrega | Revisão do relatório; apresentação com demonstração por replay | ⏳ |
+| 23 – 26/11 | Avaliação ao vivo (Interlagos × Las Vegas); backtest do simulador de estratégia contra as paradas reais (passaram para a semana 5) | ⏳ |
+| Sex 27/11 | Abas LSTM (arquitetura, portões, embeddings, treino e avaliação) e Stints (ritmo real × projeção da rede), no painel e na demo | ✅ |
+| 27 – 29/11 | Ablação com telemetria (se houver tempo); figuras finais; redação do relatório | 🔄 |
+| Sáb 28/11 | Quali do Catar (15h00) gravado ao vivo (`data/live/2026_lusail_qualifying`): a referência da corrida, porque o TracingInsights ainda não o tinha publicado | ✅ |
+| Dom 29/11 | 🔴 **GP do Catar (13h00, 57 voltas):** corrida inteira gravada ao vivo (`data/live/2026_lusail_race`), com a LSTM prevendo da volta 2 à 56 (MAE de 0,613 s, cobertura de 74%); no mesmo dia, o Replay pela telemetria e os Stints, também na demo | ✅ |
+
+### Semana 5 · 30 de novembro a 6 de dezembro · Abu Dhabi
+
+Horários do GP de Abu Dhabi convertidos de Yas Marina (UTC+4) para Brasília (UTC−3); confira no [calendário oficial](https://www.formula1.com/en/racing/2026) perto da data.
+
+| Data | Atividade | Status |
+|---|---|---|
+| Ter 1 – Qui 3/12 | Avaliação ao vivo: Interlagos (GRU v0) × Las Vegas e Catar (LSTM), com os relatórios de corrida de Las Vegas e do Catar | ⏳ |
+| Ter 1 – Qui 3/12 | Redação do relatório e figuras finais; backtest do simulador de estratégia contra as paradas reais (se houver tempo) | ⏳ |
+| Qui 3/12 | Preparação para Abu Dhabi: dados de 2026 até o Catar (TracingInsights) e ensaio do stack ao vivo. O circuito (Yas Marina, conhecido da LSTM) e os compostos C3, C4 e C5 já estão nas tabelas de referência | ⏳ |
+| Sex 4/12 | Ensaios no TL1 (06h30) e no TL2 (10h00): f1-dash, gravador e leitor | ⏳ |
+| Sáb 5/12 | TL3 (07h30) e quali (11h00), gravado ao vivo: a referência da corrida (TracingInsights se já tiver saído, senão a gravação) | ⏳ |
+| Dom 6/12 | 🔴 **GP de Abu Dhabi (10h00, 58 voltas):** a LSTM ao vivo e a gravação da corrida inteira; depois, o Replay e os Stints da corrida, também na demo. O gravador não troca de sessão sozinho: reabrir antes da largada | ⏳ |
+
+### Semana 6 · 7 e 8 de dezembro · apresentação
+
+| Data | Atividade | Status |
+|---|---|---|
+| Seg 7/12 | Avaliação de Abu Dhabi e os números finais das quatro corridas ao vivo no relatório e na demo; ensaio da apresentação | ⏳ |
+| Ter 8/12 | 🎤 **Apresentação** do trabalho, com demonstração pelo painel: as corridas gravadas, o Replay com os duelos previstos, os Stints e a LSTM por dentro | ⏳ |

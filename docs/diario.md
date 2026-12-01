@@ -2,6 +2,20 @@
 
 Registro do que foi feito e decidido em cada dia de trabalho, da entrada mais recente para a mais antiga.
 
+## 1º de dezembro de 2026
+
+### Cronograma até a apresentação
+
+- **Apresentação:** marcada para terça, 8 de dezembro. O cronograma do README ganhou as semanas 5 (Abu Dhabi) e 6 (apresentação), no lugar da linha "30/11 – entrega".
+- **Semana 4:** passou a ter as gravações do Catar, com o quali de sábado (15h00, `2026_lusail_qualifying`), que deu a referência, e a corrida de domingo (13h00, `2026_lusail_race`), gravada inteira. Também entraram as abas LSTM e Stints de 27/11. A avaliação ao vivo das corridas, que estava em 23–26/11, passou para 1–3/12.
+- **Abu Dhabi (4 a 6/12):** os horários de Yas Marina (UTC+4), convertidos para Brasília (UTC−3). As fontes são o f1-fansite, em horário local, e sites de ingressos e de notícias (racingnews365), em horário de Londres, que batem entre si. O formula1.com só trazia as categorias de apoio.
+  - **Treinos:** TL1 na sexta às 06h30 e TL2 às 10h00; TL3 no sábado às 07h30.
+  - **Quali:** sábado às 11h00.
+  - **Corrida:** domingo às 10h00, com 58 voltas.
+  - Não consegui o horário oficial de cada sessão no formula1.com, então o README pede para conferir perto da data.
+- **Prontos para Abu Dhabi:** o circuito (Yas Marina, que está no vocabulário da LSTM) e os compostos de 2026 (C3, C4 e C5) já estão em `circuits.csv` e `compounds.csv`.
+- **No cronograma do domingo:** um lembrete de reabrir o gravador antes da largada, porque ele não troca de sessão sozinho, como se viu no Catar.
+
 ## 29 de novembro de 2026
 
 ### GP do Catar ao vivo, Replay e Stints

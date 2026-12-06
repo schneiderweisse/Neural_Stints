@@ -192,6 +192,8 @@ def live_metrics(run_id: str) -> list[dict]:
     """Erro das previsões feitas ao vivo por este modelo (data/live/<corrida>/predictions.parquet)."""
     out = []
     for p in sorted(data.LIVE.glob("*/predictions.parquet")):
+        if data.rebuilt(p.parent):                 # corrida reconstruída: previsões refeitas, não ao vivo
+            continue
         pr = pd.read_parquet(p)
         if "gru_run" not in pr or not (pr["gru_run"] == run_id).any():
             continue
@@ -422,7 +424,8 @@ h_t &= o_t \odot \tanh(c_t) && \text{saída}
                 st.markdown(f"`{lv['session']}`: MAE de **{lv['mae']:.3f} s** em {n_laps} voltas previstas e limpas, "
                             f"cobertura de {lv['coverage']:.0%}" +
                             (f"; de {h1:.2f} s (1 volta à frente) a {h10:.2f} s (10 voltas)" if h1 and h10 else "") + ".")
-            st.caption("Só as previsões feitas durante a corrida (as refeitas depois de uma queda do previsor ficam de fora). "
+            st.caption("Só as previsões feitas durante a corrida (as refeitas depois de uma queda do previsor e as das corridas "
+                       "reconstruídas, como Abu Dhabi, ficam de fora). "
                        "No teste, as voltas são de corridas inteiras; ao vivo, o tempo real vem do feed.")
         st.markdown("**Por corrida**")
         st.dataframe(race_table(run_id, gru_id, naive_id), hide_index=True, width="stretch",

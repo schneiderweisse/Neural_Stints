@@ -2,6 +2,35 @@
 
 Registro do que foi feito e decidido em cada dia de trabalho, da entrada mais recente para a mais antiga.
 
+## 6 de dezembro de 2026
+
+### GP de Abu Dhabi: corrida reconstruída, previsões, Replay e Stints
+
+- **O que aconteceu:** a corrida (10h00, 58 voltas) não foi gravada ao vivo, porque o stack não foi aberto a tempo. Os treinos livres e o quali também não foram gravados. À tarde, o processo foi refeito com os dados publicados depois da corrida.
+- **Por que não pelo feed:** o f1-dash só lê ao vivo, e o arquivo oficial do live timing (`livetiming.formula1.com/static`) respondeu 401 (pede login). O TracingInsights publicou a corrida às 12h00 (Brasília), com as voltas, o race control, o clima e a telemetria.
+- **Reconstrução (`live/rebuild.py`, novo):** escreve um `recording.jsonl` no formato do gravador a partir do TracingInsights. O resto roda como numa corrida gravada: o `live.reader` lê a gravação e grava `laps.parquet` e `session.json`, e o previsor prevê cada volta só com as anteriores.
+  - **Fontes:** o horário de sessão de cada volta, setor, entrada e saída do box; a linha do tempo das bandeiras e do status da sessão (`session_info.json` da telemetria); o clima e as mensagens do race control. O grid veio da ordem na largada calculada pelo Replay.
+  - **O que o feed reconstruído tem:** cronometragem atualizada na linha e no fim de cada setor (com roxo e verde), speed traps, posições, gaps, pneus de cada stint, box, abandonos, bandeiras, clima, race control e Heartbeat.
+  - **O que fica de fora:** os minissetores, a telemetria e as trocas de posição no meio da volta. As posições mudam na linha de chegada.
+  - **Marca:** o SessionInfo leva `"_rebuilt": "TracingInsights"`, que vai para o `session.json`. O painel e a demo usam essa marca para dizer que a corrida foi reconstruída e as previsões, refeitas. A seção de erro ao vivo da aba LSTM deixa Abu Dhabi de fora.
+- **Conferência:** as voltas que o leitor tirou da gravação reconstruída foram comparadas com as do TracingInsights (1.156 voltas dos 22 pilotos).
+  - **Iguais em 100%:** tempos de volta e de setor, speed traps, composto, stint, box e voltas deletadas.
+  - **Posição:** 99,8%; a única diferença é a última volta de Bortoleto, que já tinha parado.
+  - **Gap ao carro da frente:** 99,9%.
+  - **Status de pista:** 99,5%. É a amostragem de 3 s do leitor nas trocas de bandeira, a mesma do ao vivo.
+  - **Gap ao líder:** os retardatários ficam sem valor ("1 LAP", como no feed). O treino calcula o número, mas o caminho ao vivo de Las Vegas e do Catar também os deixa sem valor.
+  - **Idade do pneu:** a do TracingInsights falta no segundo stint de Lawson inteiro; a reconstrução conta a partir do stint.
+- **A corrida:** Verstappen venceu, 1,7 s à frente de Piastri e 2,3 s de Antonelli. O líder mudou 6 vezes na linha, e a P1 ficou a menos de 1 s em 16% do tempo com bandeira verde. Houve dois VSCs: na volta 2, depois do toque entre Lindblad e Gasly na largada (Lindblad abandonou), e na volta 38, com Bortoleto parado. Bottas abandonou na volta 23.
+- **Previsões (LSTM com regulamento, referência do quali pelo TracingInsights):** 1.084 origens. MAE de 0,610 s em 8.572 voltas limpas previstas, com cobertura de 76% e viés de +0,06 s; de 0,39 s uma volta à frente a 0,80 s dez voltas à frente. É o mesmo nível do Catar (0,613 s, 74%) e de Las Vegas (0,637 s, 83%).
+- **Replay (`pipeline/race_replay.py`):** a telemetria saiu no mesmo dia.
+  - **Correção:** o `corners.json` de Yas Marina não traz o tempo de cada ponto do traçado (`TrackTime`), e a aba Replay dava erro. Agora a fração da volta de cada ponto vai pela distância.
+  - **Ordem na aba:** o replay leva a data da corrida, e a aba lista a mais recente primeiro.
+- **Duelos previstos (`modeling/duel_replay.py`):** as previsões de uma corrida reconstruída contam como refeitas.
+  - **Que começam:** 58 episódios; 78% dos que tiveram desfecho aconteceram, 97% deles dentro da janela.
+  - **Em curso:** acerto de 74% por volta, com 40% de ultrapassagens, e Brier de 0,181 contra 0,239 da taxa fixa. É a primeira corrida em que a chance de ultrapassagem ajuda; em Las Vegas e no Catar, ela não ajudava. A aba Replay deixou de dizer sempre que ela não ajuda e compara os dois Brier.
+- **Stints:** a corrida aparece como "2026 Yas Marina Circuit · reconstruída, LSTM". No stint de médios de Verstappen (voltas 15 a 34), a degradação real foi de +0,12 s por volta, e a projetada, de +0,02.
+- **Demo:** Abu Dhabi entrou em Corridas gravadas, Replay e Stints (`REPLAY_SESSIONS` do `demo/build.py`), com a nota de corrida reconstruída. Conferida localmente; o deploy sai no próximo push. A reprodução de Las Vegas na demo também mudou: a anterior tinha sido exportada antes de a gravação terminar e não tinha o último minuto e meio (o fim da sessão).
+
 ## 1º de dezembro de 2026
 
 ### Cronograma até a apresentação

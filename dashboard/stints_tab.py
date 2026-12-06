@@ -37,8 +37,10 @@ def race_options() -> list[dict]:
         year = str(info.get("StartDate", p.parent.name))[:4]
         circuit = (info.get("Meeting") or {}).get("Circuit", {}).get("ShortName") or p.parent.name
         run = str(pd.read_parquet(p, columns=["gru_run"])["gru_run"].iloc[-1])
+        how = "reconstruída" if info.get("_rebuilt") else "ao vivo"
         out.append({"kind": "live", "key": p.parent.name, "run": run, "date": str(info.get("StartDate", "")),
-                    "label": f"{year} {circuit} · ao vivo, {'LSTM' if run.startswith('lstm') else 'GRU'}"})
+                    "rebuilt": bool(info.get("_rebuilt")),
+                    "label": f"{year} {circuit} · {how}, {'LSTM' if run.startswith('lstm') else 'GRU'}"})
     out.sort(key=lambda o: o["date"], reverse=True)          # a corrida ao vivo mais recente primeiro
     lstm = data.runs("lstm")
     if lstm:
@@ -197,7 +199,8 @@ def render() -> None:
     st.caption(f"{how} {scenario}Pontos cheios: voltas limpas, as que entram na avaliação e na tendência; vazios: box, SC/VSC "
                "ou fora do padrão (as voltas lentas demais ficam fora do gráfico). Faixas cinza: SC/VSC. A tendência é a reta "
                "ajustada ao tempo de volta ao longo do stint: a degradação, em segundos por volta, real e projetada."
-               + (f" {refeitas:.0%} destas previsões foram refeitas depois da corrida (as feitas ao vivo se perderam na queda "
+               + (" " + data.REBUILT_NOTE if race.get("rebuilt") else
+                  f" {refeitas:.0%} destas previsões foram refeitas depois da corrida (as feitas ao vivo se perderam na queda "
                   "do previsor); o modelo é o mesmo." if refeitas else ""))
     if race["kind"] == "live" and mode == "começo" and origins and origins[0] >= start:
         st.caption(f"A primeira previsão do stint é do fim da volta {origins[0]}: ao vivo, o previsor não prevê na volta de "

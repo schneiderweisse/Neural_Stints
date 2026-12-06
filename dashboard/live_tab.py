@@ -320,7 +320,10 @@ def render_body(state: dict, session_dir, clock: float | None, clock_label: str 
         run = str(preds["gru_run"].iloc[-1])
         ens = data.run_files(run)["config"].get("ensemble") if (data.RUNS / run / "config.json").exists() else None
         st.caption(f"Modelo `{run}`" + (f": média dos quantis de {len(ens['members'])} sementes." if ens else "."))
-    if demo:
+    rebuilt = data.rebuilt(session_dir)
+    if rebuilt:
+        st.caption(data.REBUILT_NOTE)
+    elif demo:
         note = "Previsões feitas ao vivo durante a corrida, volta a volta."
         if laps["compound"].astype(str).str.upper().isin(["INTERMEDIATE", "WET"]).any():
             note += (" Com pneu de chuva a rede está fora do que aprendeu, porque foi treinada sem corridas molhadas, e "
@@ -352,7 +355,8 @@ def render_body(state: dict, session_dir, clock: float | None, clock_label: str 
     if len(done):
         mae = (done["time_p50"] - done["time_real"]).abs().mean()
         cov = ((done["time_real"] >= done["time_p10"]) & (done["time_real"] <= done["time_p90"])).mean()
-        st.caption(f"Erro ao vivo até agora: MAE {mae:.3f} s em {len(done):,} voltas previstas já disputadas · ".replace(",", ".") +
+        st.caption(f"Erro {'' if rebuilt else 'ao vivo '}até agora: MAE {mae:.3f} s em {len(done):,} voltas previstas já "
+                   "disputadas · ".replace(",", ".") +
                    f"cobertura do intervalo p10–p90: {cov:.0%}")
 
 
@@ -387,7 +391,8 @@ def render(demo: bool = False) -> None:
         st.info("Nenhuma sessão gravada em data/live ainda.")
         return
     rec = c2.selectbox("Gravação", recs, key="rec_path",
-                       format_func=lambda p: p.parent.name if p.name == data.REPLAY_FILE else f"{p.parent.name} · {p.name}")
+                       format_func=lambda p: (p.parent.name if p.name == data.REPLAY_FILE else f"{p.parent.name} · {p.name}")
+                       + (" · reconstruída" if data.rebuilt(p.parent) else ""))
     snaps = data.recording_snapshots(str(rec))
     if "rec_idx" not in st.session_state or st.session_state.get("rec_for") != str(rec):
         st.session_state.rec_idx, st.session_state.rec_for = len(snaps) // 2, str(rec)

@@ -112,7 +112,10 @@ Enquanto rodam ao vivo, os três pedem ao Windows para não suspender nem apagar
 .venv/Scripts/python -m live.predict --session 2026_las_vegas_race   # uma corrida específica; espera o live.reader criar a pasta
 .venv/Scripts/python -m live.reader --replay <gravação>   # reprodução de uma corrida gravada
 .venv/Scripts/python -m live.history 2026_19              # confere: caminho ao vivo × pipeline numa corrida do treino
+.venv/Scripts/python -m live.rebuild 2026 "Abu Dhabi Grand Prix"   # corrida que não foi gravada: reconstrói pelo TracingInsights
 ```
+
+Se a corrida não foi gravada, o `live.rebuild` reconstrói a gravação depois, a partir do TracingInsights: voltas, setores, box, bandeiras, clima e race control. Em seguida, ele roda o leitor e o previsor sobre ela, como numa corrida gravada. O feed reconstruído não tem os minissetores nem as trocas de posição no meio da volta, e o painel marca a corrida como reconstruída. Antes, rode `fetch_tracinginsights`, `fetch_telemetry --event` e `pipeline.race_replay`.
 
 O painel tem sete abas: **Ao Vivo** (a sessão atual pelo f1-dash, ou uma sessão gravada: cronometragem, tempos de volta e, na corrida, as previsões da rede), **Mapa** (o traçado com a posição de cada carro, estimada pelos minissetores, porque o feed não traz as coordenadas), **Replay** (uma corrida já disputada em time-lapse no mapa, acompanhando um piloto: 2 s por volta, e 6 s com zoom quando ele está a menos de 1 s de outro carro; vem da telemetria, com `pipeline.race_replay`. No modo **Duelos previstos pela rede**, cada duelo que a rede previu ao vivo é reproduzido desde a volta da previsão, com o gap previsto e a janela contra o gap real: os que começam, quando o carro de trás chega a menos de 1 s, e os já em curso, quando a rede prevê se ele passa; vem de `modeling.duel_replay`), **Stints** (um stint de um piloto numa corrida ao vivo ou de validação e teste: os tempos de volta reais e a projeção da rede, feita no começo do stint, volta a volta ou a partir de uma volta escolhida, com a degradação real e a projetada), **LSTM** (o modelo ao vivo por dentro: arquitetura com as dimensões reais, pesos por portão, embeddings, curvas de treino com a parada antecipada, a busca de hiperparâmetros e a avaliação contra a GRU e o ingênuo; a ficha vem de `modeling.model_card`), **GRU** (métricas, gráficos e exemplos do primeiro modelo contra o ingênuo) e **Tarefas A e B** (previsto × real para até dois pilotos: o ritmo nas k voltas depois do começo da corrida ou de uma parada, e o stint inteiro de um jogo de pneus, com a degradação real e a prevista):
 
@@ -122,7 +125,7 @@ O painel tem sete abas: **Ao Vivo** (a sessão atual pelo f1-dash, ou uma sessã
 
 O cabeçalho mostra os logos da F1 e da UnB se os arquivos estiverem em `dashboard/assets/` (ver o README da pasta). Por serem marcas registradas, eles ficam fora do git.
 
-A demo pública em `demo/` tem tudo o que o painel tem, menos a parte ao vivo (a leitura do f1-dash e a aba Mapa): a reprodução dos GPs do Catar, de Las Vegas e de São Paulo de 2026 (com as previsões feitas ao vivo) e da corrida de 2019, o Replay do Catar e de Las Vegas com os duelos previstos pela rede e o ajuste do modelo. Ela roda no navegador com stlite e é publicada no GitHub Pages. No lugar do logo da F1, o cabeçalho dela tem "F1" em texto. Como montar e atualizar: [demo/README.md](demo/README.md).
+A demo pública em `demo/` tem tudo o que o painel tem, menos a parte ao vivo (a leitura do f1-dash e a aba Mapa): a reprodução dos GPs do Catar, de Las Vegas e de São Paulo de 2026 (com as previsões feitas ao vivo), do GP de Abu Dhabi (reconstruído depois, com as previsões refeitas volta a volta) e da corrida de 2019, o Replay de Abu Dhabi, do Catar e de Las Vegas com os duelos previstos pela rede e o ajuste do modelo. Ela roda no navegador com stlite e é publicada no GitHub Pages. No lugar do logo da F1, o cabeçalho dela tem "F1" em texto. Como montar e atualizar: [demo/README.md](demo/README.md).
 
 Se o leitor for reiniciado no meio da sessão, ele retoma o histórico já gravado. O `live/history.py` transforma esse histórico nas variáveis do treino, usando as mesmas funções do pipeline.
 
@@ -133,7 +136,7 @@ No macOS ou Linux, use `python3` e `.venv/bin/python`.
 ```
 pipeline/   scripts de coleta e preparação dos dados
 modeling/   modelos (baselines e redes) e cálculo das métricas
-live/       leitura do live timing (f1-dash ou gravação), gravador, histórico e previsões ao vivo
+live/       leitura do live timing (f1-dash ou gravação), gravador, histórico, previsões ao vivo e reconstrução de uma corrida não gravada
 dashboard/  painel Streamlit (abas Ao Vivo, com cronometragem, duelos e previsões; Mapa; Replay; Stints; LSTM; GRU; Tarefas A e B)
 demo/       demo do painel para o GitHub Pages (stlite, sem a parte ao vivo) e os seus dados enxutos
 runs/       resultados de cada modelo treinado (fora do git)
@@ -149,11 +152,11 @@ Projeto acadêmico e não oficial, sem qualquer vínculo com a Fórmula 1, a FIA
 
 ## Cronograma
 
-Apresentação em 8 de dezembro de 2026 (terça). Horários de Brasília. O GP de São Paulo recebe a primeira versão da rede ao vivo (v0, modelo simplificado); o GP de Las Vegas, a versão final (v1), que volta a ser testada ao vivo nos GPs do Catar e de Abu Dhabi.
+Apresentação em 8 de dezembro de 2026 (terça). Horários de Brasília. O GP de São Paulo recebe a primeira versão da rede ao vivo (v0, modelo simplificado); o GP de Las Vegas, a versão final (v1), que volta a ser testada ao vivo no GP do Catar. O GP de Abu Dhabi não foi gravado ao vivo e foi reconstruído depois da corrida.
 
-✅ concluído · 🔄 em andamento · ⏳ pendente · 🔴 teste ao vivo · 🎤 apresentação
+✅ concluído · 🔄 em andamento · ⏳ pendente · ➖ não feito · 🔴 teste ao vivo · 🎤 apresentação
 
-*Atualizado em 1º de dezembro de 2026.*
+*Atualizado em 6 de dezembro de 2026.*
 
 ### Semana 1 · 2 a 8 de novembro · v0 em Interlagos
 
@@ -204,13 +207,13 @@ Horários do GP de Abu Dhabi convertidos de Yas Marina (UTC+4) para Brasília (U
 | Ter 1 – Qui 3/12 | Avaliação ao vivo: Interlagos (GRU v0) × Las Vegas e Catar (LSTM), com os relatórios de corrida de Las Vegas e do Catar | ⏳ |
 | Ter 1 – Qui 3/12 | Redação do relatório e figuras finais; backtest do simulador de estratégia contra as paradas reais (se houver tempo) | ⏳ |
 | Qui 3/12 | Preparação para Abu Dhabi: dados de 2026 até o Catar (TracingInsights) e ensaio do stack ao vivo. O circuito (Yas Marina, conhecido da LSTM) e os compostos C3, C4 e C5 já estão nas tabelas de referência | ⏳ |
-| Sex 4/12 | Ensaios no TL1 (06h30) e no TL2 (10h00): f1-dash, gravador e leitor | ⏳ |
-| Sáb 5/12 | TL3 (07h30) e quali (11h00), gravado ao vivo: a referência da corrida (TracingInsights se já tiver saído, senão a gravação) | ⏳ |
-| Dom 6/12 | 🔴 **GP de Abu Dhabi (10h00, 58 voltas):** a LSTM ao vivo e a gravação da corrida inteira; depois, o Replay e os Stints da corrida, também na demo. O gravador não troca de sessão sozinho: reabrir antes da largada | ⏳ |
+| Sex 4/12 | Ensaios no TL1 (06h30) e no TL2 (10h00): f1-dash, gravador e leitor (não gravados) | ➖ |
+| Sáb 5/12 | TL3 (07h30) e quali (11h00), não gravados; a referência da corrida veio do quali publicado pelo TracingInsights | ➖ |
+| Dom 6/12 | 🔴 **GP de Abu Dhabi (10h00, 58 voltas):** a corrida não foi gravada ao vivo. À tarde, ela foi reconstruída pelo TracingInsights (`live/rebuild.py`, em `data/live/2026_yas_marina_circuit_race`), com a LSTM prevendo cada volta só com as anteriores, como ao vivo (MAE de 0,610 s, cobertura de 76%); o Replay, os duelos previstos e os Stints, também na demo | ✅ |
 
 ### Semana 6 · 7 e 8 de dezembro · apresentação
 
 | Data | Atividade | Status |
 |---|---|---|
-| Seg 7/12 | Avaliação de Abu Dhabi e os números finais das quatro corridas ao vivo no relatório e na demo; ensaio da apresentação | ⏳ |
+| Seg 7/12 | Avaliação de Abu Dhabi e os números finais das três corridas ao vivo e de Abu Dhabi (reconstruída) no relatório e na demo; ensaio da apresentação | ⏳ |
 | Ter 8/12 | 🎤 **Apresentação** do trabalho, com demonstração pelo painel: as corridas gravadas, o Replay com os duelos previstos, os Stints e a LSTM por dentro | ⏳ |

@@ -68,8 +68,15 @@ def label(path: Path) -> str:
     return f"{meta['event']} {meta['year']}"
 
 
+def race_date(path: Path) -> str:
+    """Data da corrida (meta.date, nos replays montados desde Abu Dhabi; nos anteriores, vazio)."""
+    return json.loads(path.read_text(encoding="utf-8"))["meta"].get("date", "")
+
+
 def render() -> None:
-    files = sorted((f for f in REPLAY.glob("*.json") if not f.stem.endswith("_duels")), reverse=True)
+    # a corrida mais recente primeiro (as sem data, de antes de Abu Dhabi, pelo nome do arquivo)
+    files = sorted((f for f in REPLAY.glob("*.json") if not f.stem.endswith("_duels")),
+                   key=lambda f: (race_date(f), f.stem), reverse=True)
     if not files:
         st.info("Nenhum replay montado ainda. Com a telemetria da corrida baixada, rode "
                 "`python -m pipeline.race_replay 2026 \"Las Vegas Grand Prix\"`.")
@@ -83,11 +90,16 @@ def render() -> None:
     if dp.exists():
         dj = json.loads(dp.read_text(encoding="utf-8"))
         se, so, b = dj["summary_episodes"], dj["summary_ongoing_origins"], dj["brier_ongoing"]
+        # chance de ultrapassagem num duelo em curso: ajuda se o Brier da rede fica abaixo do de prever sempre a taxa
+        helps = b["rede"] < b["taxa_base"]
+        verdict = (f"aqui ela ajudou (Brier {b['rede']:.3f}, contra {b['taxa_base']:.3f} prevendo sempre a taxa)" if helps else
+                   f"aí ela não ajuda (Brier {b['rede']:.3f}, contra {b['taxa_base']:.3f} prevendo sempre a taxa)")
+        refeitas = "" if dj.get("live_origins") else " Previsões refeitas depois da corrida, volta a volta, como ao vivo."
         st.markdown(f"Duelos previstos pela rede: {se['n']}, dos quais {se['aconteceram']} aconteceram "
                     f"({se['precisao']:.0%} dos que tiveram desfecho; {se['na_janela']:.0%} deles dentro da janela de 80%). "
                     f"Nos duelos já em curso, a rede acertou se o de trás passava em {so['acerto']:.0%} das voltas, "
-                    f"contra {b['taxa_de_ultrapassagem']:.0%} de ultrapassagens: aí ela não ajuda. "
-                    f"Veja cada um no modo **Duelos previstos pela rede**.")
+                    f"com {b['taxa_de_ultrapassagem']:.0%} de ultrapassagens: {verdict}."
+                    f"{refeitas} Veja cada um no modo **Duelos previstos pela rede**.")
     components.html(player_html(str(path), path.stat().st_mtime, PLAYER.stat().st_mtime,
                                 dp.stat().st_mtime if dp.exists() else 0.0), height=1000, scrolling=True)
     st.caption("Telemetria do TracingInsights. Cada carro fica no traçado na fração da volta que ele já percorreu (no pit "

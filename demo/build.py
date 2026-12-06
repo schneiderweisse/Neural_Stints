@@ -38,7 +38,8 @@ CODE = ["dashboard/__init__.py", "dashboard/data.py", "dashboard/layout.py", "da
         "live/__init__.py", "live/feed.py",
         "live/laps.py", "modeling/__init__.py", "modeling/duels.py", "modeling/figures.py"]
 RUN_FILES = ["config.json", "metrics.json", "history.csv", "predictions.parquet"]
-REPLAY_SESSIONS = ["2026_lusail_race", "2026_las_vegas_race", "2026_interlagos_race", "2019_hockenheim_race"]
+REPLAY_SESSIONS = ["2026_yas_marina_circuit_race", "2026_lusail_race", "2026_las_vegas_race", "2026_interlagos_race",
+                   "2019_hockenheim_race"]
 RACE_REPLAYS = ROOT / "data" / "processed" / "replay"     # aba Replay: corrida pela telemetria e duelos previstos
 PREDICTION_COLUMNS = ["driver", "t", "h", "lap", "time_p10", "time_p50", "time_p90", "time_real", "clean", "gru_run"]
 # run da LSTM (abas LSTM e Stints): as previsões só com o que as abas usam, a ficha do modelo e a busca de hiperparâmetros

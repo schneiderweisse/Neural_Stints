@@ -594,6 +594,15 @@ No Catar (29/11), com a corrida gravada inteira e as previsões feitas ao vivo d
 
 As paradas deixaram muitos duelos em curso sem desfecho. De novo, a chance de ultrapassagem não informa mais que a taxa média.
 
+Em Abu Dhabi (6/12), a corrida não foi gravada ao vivo. Ela foi reconstruída pelo TracingInsights (`live/rebuild.py`), e as previsões foram refeitas volta a volta, cada uma só com as voltas anteriores:
+
+| Tipo | Situações (voltas) | Previstas | Sem desfecho | Resultado |
+|---|---|---|---|---|
+| Duelo que começa | 434 | 126 | 45 | 80% aconteceram, 97% delas dentro da janela de 80% (por episódio: 78% de 58) |
+| Duelo em curso | 185 | 48 com ultrapassagem e 53 sem | 84 | 65% das ultrapassagens previstas aconteceram (31 de 48) e 83% dos "segura" se confirmaram (44 de 53); acerto de 74%, contra 40% de ultrapassagens; Brier 0,181 × 0,239 da taxa fixa |
+
+Aqui, pela primeira vez, a chance de ultrapassagem foi melhor que a taxa média: prever sempre "segura" acertaria 60%. É uma corrida só, com menos ultrapassagens que Las Vegas (61%) e o Catar (55%), então a leitura abaixo continua valendo.
+
 - **Duelo em curso:** a chance de ultrapassagem é P(gap na linha abaixo de 0) na mesma normal da projeção.
 - **Contra a taxa base:** em 61% das 270 situações com desfecho, o carro de trás passou nas 10 voltas seguintes. Prever sempre ultrapassagem acertaria mais que a rede. O Brier da chance foi de 0,251, contra 0,238 da taxa fixa.
 - **Por faixa de chance** (263 voltas):

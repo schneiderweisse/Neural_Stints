@@ -22,6 +22,16 @@ def fetch_live_state(url: str) -> dict | None:
 
 
 REPLAY_FILE = "replay.json.gz"   # estados a cada 30 s de uma gravação, feito por demo/build.py
+REBUILT_NOTE = ("Corrida não gravada ao vivo: o feed foi reconstruído depois, a partir do TracingInsights (live/rebuild.py), "
+                "e as previsões foram refeitas volta a volta, cada uma só com as voltas anteriores, como ao vivo.")
+
+
+def rebuilt(session_dir: Path) -> bool:
+    """Sessão reconstruída depois da corrida (live/rebuild.py), e não gravada ao vivo: o session.json diz."""
+    try:
+        return bool(json.loads((Path(session_dir) / "session.json").read_text(encoding="utf-8")).get("_rebuilt"))
+    except (OSError, ValueError):
+        return False
 
 
 def recordings() -> list[Path]:
@@ -79,11 +89,12 @@ def run_predictions(run_id: str) -> pd.DataFrame:
 @st.cache_resource(ttl=30, show_spinner=False)   # ao vivo, o previsor regrava o arquivo a cada volta
 def session_predictions(session: str) -> pd.DataFrame | None:
     """Previsões de uma corrida ao vivo: as feitas durante a corrida e, nas origens que faltam (perdidas numa
-    queda do previsor), as refeitas pelo live.predict --once. A coluna `feita` diz qual é qual."""
+    queda do previsor), as refeitas pelo live.predict --once. A coluna `feita` diz qual é qual; numa corrida
+    reconstruída (live/rebuild.py), todas são refeitas."""
     d = LIVE / session
     if not (d / "predictions.parquet").exists():
         return None
-    p = pd.read_parquet(d / "predictions.parquet").assign(feita="ao vivo")
+    p = pd.read_parquet(d / "predictions.parquet").assign(feita="refeita" if rebuilt(d) else "ao vivo")
     if (d / "predictions_replay.parquet").exists():
         rep = pd.read_parquet(d / "predictions_replay.parquet")
         have = set(zip(p["driver"], p["t"]))

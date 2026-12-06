@@ -156,8 +156,10 @@ def build(year: int, event: str, session: str) -> Path:
     folder = TEL / str(year) / event / "Race"
     laps = official_laps(folder).set_index(["driver", "lap"]).sort_index()
     live = LIVE / session
-    preds = pd.read_parquet(live / "predictions.parquet").assign(source="ao vivo")
-    n_live = preds[["driver", "t"]].drop_duplicates().shape[0]
+    info = json.loads((live / "session.json").read_text(encoding="utf-8")) if (live / "session.json").exists() else {}
+    # corrida reconstruída depois (live/rebuild.py): as previsões do predictions.parquet também são refeitas
+    preds = pd.read_parquet(live / "predictions.parquet").assign(source="refeita" if info.get("_rebuilt") else "ao vivo")
+    n_live = 0 if info.get("_rebuilt") else preds[["driver", "t"]].drop_duplicates().shape[0]
     if (live / "predictions_replay.parquet").exists():           # completa as origens que faltam
         rep = pd.read_parquet(live / "predictions_replay.parquet").assign(source="refeita")
         have = set(map(tuple, preds[["driver", "t"]].drop_duplicates().itertuples(index=False)))
@@ -286,8 +288,8 @@ def main() -> None:
     r = json.loads(path.read_text(encoding="utf-8"))
     st = r["situations"]
     print(f"{path}: desde a volta {r['first_origin']}, {st['inicio']} situações de par a 1–5 s e {st['em_curso']} de "
-          f"duelo em curso; previsões de {r['origins']} origens, {r['live_origins']} feitas ao vivo e o resto refeito com "
-          f"live.predict --once")
+          f"duelo em curso; previsões de {r['origins']} origens, {r['live_origins']} feitas ao vivo e o resto refeito depois "
+          f"(live.predict --once ou, numa corrida reconstruída, live.rebuild)")
     for label, s in (("por previsão", r["summary_origins"]), ("por episódio", r["summary_episodes"])):
         print(f"duelos que começam, {label}: {s['n']} ({s['interrompidos']} sem desfecho); aconteceram {s['precisao']:.0%} "
               f"dos outros, {s['na_janela']:.0%} deles dentro da janela")

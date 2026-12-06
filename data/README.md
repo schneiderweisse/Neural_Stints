@@ -12,7 +12,7 @@ data/
     tyre_specs.csv           faixa de compostos de cada temporada e o que mudou nela
     circuits.csv             circuito de cada GP, 2022–2026
   interim/, processed/       tabelas intermediárias e finais geradas pelo pipeline
-  live/                      gravações das sessões ao vivo (.jsonl)
+  live/                      gravações das sessões ao vivo (.jsonl); Abu Dhabi 2026 reconstruída depois (live/rebuild.py)
 ```
 
 ## TracingInsights (`raw/tracinginsights/`)

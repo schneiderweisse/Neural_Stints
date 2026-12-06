@@ -268,7 +268,10 @@ def build(year: int, event: str) -> Path:
     status_at = np.array(ts["Status"], str)[np.clip(np.searchsorted(status_t, g, side="right") - 1, 0, None)]
 
     # traçado (o mesmo do MultiViewer, que vem no corners.json) e o pit lane, pela parada do vencedor
-    track = {"x": corners["TrackX"], "y": corners["TrackY"], "time": corners["TrackTime"],
+    # sem TrackTime (o corners.json de Abu Dhabi 2026 não traz), a fração da volta de cada ponto vai pela distância
+    tx, ty = np.asarray(corners["TrackX"], float), np.asarray(corners["TrackY"], float)
+    track_time = corners.get("TrackTime") or np.r_[0, np.cumsum(np.hypot(np.diff(tx), np.diff(ty)))].round(1).tolist()
+    track = {"x": corners["TrackX"], "y": corners["TrackY"], "time": track_time,
              "rotation": float(corners["Rotation"][0] if isinstance(corners["Rotation"], list) else corners["Rotation"]),
              "corners": [[int(nm), float(x), float(y), float(a)] for nm, x, y, a in
                          zip(corners["CornerNumber"], corners["X"], corners["Y"], corners["Angle"])],
@@ -314,6 +317,7 @@ def build(year: int, event: str) -> Path:
 
     out = {
         "meta": {"year": year, "event": event, "circuit": info["session_info"]["Meeting"]["Circuit"]["ShortName"],
+                 "date": str(info["session_info"].get("StartDate", ""))[:10],     # para listar a mais recente primeiro
                  "total_laps": total, "t0": round(float(g[0]), 3), "dt": DT, "dt_xy": DT_XY,
                  "n": len(g), "n_xy": len(gxy), "start": start, "chequered": chequered,
                  "lap_ref": float(np.median([t for t in laps_info[winner]["time"] if t and t < 1.15 * min(

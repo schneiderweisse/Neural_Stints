@@ -211,6 +211,7 @@ Horários do GP de Abu Dhabi convertidos de Yas Marina (UTC+4) para Brasília (U
 | Sáb 5/12 | TL3 (07h30) e quali (11h00), não gravados; a referência da corrida veio do quali publicado pelo TracingInsights | ➖ |
 | Dom 6/12 | 🔴 **GP de Abu Dhabi (10h00, 58 voltas):** a corrida não foi gravada ao vivo. À tarde, ela foi reconstruída pelo TracingInsights (`live/rebuild.py`, em `data/live/2026_yas_marina_circuit_race`), com a LSTM prevendo cada volta só com as anteriores, como ao vivo (MAE de 0,610 s, cobertura de 76%); o Replay, os duelos previstos e os Stints, também na demo | ✅ |
 | Dom 6/12 | Abas das redes para a apresentação: GRU e LSTM com o treino e o teste (dados, divisão, ciclo de treino, hiperparâmetros) e a avaliação do ritmo e dos duelos (backtest dos duelos agora também da LSTM); a aba **Extras**, com os embeddings, a entrada da rede e a célula LSTM volta a volta, portão a portão. No painel e na demo | ✅ |
+| Dom 6/12 | Correção do traçado no Replay e no Mapa: as pistas saíam espelhadas, porque o desenho não invertia o y das coordenadas da F1 para o SVG. Yas Marina aparecia no sentido horário, e Catar e Las Vegas também estavam invertidas | ✅ |
 
 ### Semana 6 · 7 e 8 de dezembro · apresentação
 

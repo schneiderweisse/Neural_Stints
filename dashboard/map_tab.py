@@ -56,14 +56,19 @@ def rotate(x, y, deg: float, cx: float, cy: float):
 
 
 def geometry(m: dict) -> dict:
-    """Pontos girados como no f1-dash e levados para o quadro do SVG (largura W, y para baixo)."""
+    """Pontos girados pela rotação do circuito e levados para o quadro do SVG (largura W, y para baixo).
+
+    As coordenadas da F1 têm o y para cima (a rotação do MultiViewer vale nesse quadro, como no FastF1) e o
+    SVG tem o y para baixo: o y é invertido depois de girar. Sem a inversão a pista sai espelhada, correndo
+    no sentido contrário (Yas Marina, anti-horário, aparecia no horário)."""
     x, y = np.array(m["x"], float), np.array(m["y"], float)
     cx, cy = (x.min() + x.max()) / 2, (y.min() + y.max()) / 2
-    deg = float(m.get("rotation", 0)) + 90
+    deg = float(m.get("rotation", 0))
     xr, yr = rotate(x, y, deg, cx, cy)
     if np.ptp(yr) > np.ptp(xr):            # deitado, para caber na largura do painel
         deg += 90
         xr, yr = rotate(x, y, deg, cx, cy)
+    yr = -yr                               # y para baixo, como no SVG
     scale = (W - 2 * PAD) / (xr.max() - xr.min())
     h = (yr.max() - yr.min()) * scale + 2 * PAD
     to_svg = lambda a, b: ((a - xr.min()) * scale + PAD, (b - yr.min()) * scale + PAD)
@@ -75,12 +80,13 @@ def geometry(m: dict) -> dict:
         pos = c.get("trackPosition") or {}
         ang = np.radians(float(c.get("angle", 0)))
         lx, ly = pos.get("x", 0) + 420 * np.cos(ang), pos.get("y", 0) + 420 * np.sin(ang)
-        a, b = to_svg(*rotate([lx], [ly], deg, cx, cy))
+        a, b = rotate([lx], [ly], deg, cx, cy)
+        a, b = to_svg(a, -b)
         corners.append((int(c.get("number", 0)), float(a[0]), float(b[0])))
     # a mesma transformação como matriz (x_svg = a·x + b·y + e, y_svg = c·x + d·y + f), para o replay
     co, si = np.cos(np.radians(deg)), np.sin(np.radians(deg))
-    affine = [scale * co, -scale * si, scale * si, scale * co,
-              scale * (-cx * co + cy * si - xr.min()) + PAD, scale * (-cy * co - cx * si - yr.min()) + PAD]
+    affine = [scale * co, -scale * si, -scale * si, -scale * co,
+              scale * (-cx * co + cy * si - xr.min()) + PAD, scale * (cx * si + cy * co - yr.min()) + PAD]
     return {"x": px, "y": py, "frac": frac, "h": float(h), "corners": corners, "affine": [float(v) for v in affine]}
 
 

@@ -4,6 +4,13 @@ Registro do que foi feito e decidido em cada dia de trabalho, da entrada mais re
 
 ## 6 de dezembro de 2026
 
+### Pistas espelhadas no Replay e no Mapa
+
+- **Problema:** o traçado de Yas Marina aparecia invertido no Replay, correndo no sentido horário. A pista real corre no anti-horário.
+- **Causa:** o `geometry()` de `dashboard/map_tab.py` girava os pontos como o f1-dash (rotação + 90°) e os levava direto para o SVG. Os dados estavam certos: o traçado e a telemetria batem, e as curvas vêm na ordem. Mas as coordenadas da F1 têm o y para cima e o SVG tem o y para baixo, então o desenho saía espelhado. Como era a mesma conta para todas as pistas, Catar e Las Vegas também estavam espelhadas.
+- **Correção:** a pista é girada pela rotação do circuito no quadro com y para cima (a convenção do FastF1). O y é invertido só depois. A matriz afim que põe os carros no mapa foi refeita com a inversão.
+- **Conferência:** pela área com sinal do traçado na tela, Abu Dhabi e Las Vegas saem no anti-horário e Catar no horário, como as pistas reais. A matriz afim bate com os pontos do traçado (diferença abaixo de 1e-12). No painel, o Replay das três corridas mostra os carros no grid sobre a pista. A aba Mapa usa a mesma função, mas só desenha com uma sessão no ar e não foi vista.
+
 ### Abas das redes e aba Extras, para a apresentação
 
 - **Objetivo:** preparar as abas GRU e LSTM para a apresentação de 8/12 na turma de Redes Neurais: como as redes foram treinadas e testadas, os parâmetros e hiperparâmetros, e a avaliação no ritmo e nos duelos. E uma aba nova, **Extras**, com a LSTM por dentro.

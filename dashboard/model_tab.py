@@ -147,11 +147,11 @@ def render() -> None:
             st.markdown("**A célula GRU**")
             c1, c2 = st.columns([3, 2])
             with c1:
-                st.latex(r"""egin{aligned}
-r_t &= \sigma(W_r x_t + U_r h_{t-1} + b_r) && 	ext{portão de reset}\
-z_t &= \sigma(W_z x_t + U_z h_{t-1} + b_z) && 	ext{portão de atualização}\
-n_t &= 	anhig(W_n x_t + r_t \odot (U_n h_{t-1} + b_{hn}) + b_{in}ig) && 	ext{candidato}\
-h_t &= (1 - z_t) \odot n_t + z_t \odot h_{t-1} && 	ext{novo estado}
+                st.latex(r"""\begin{aligned}
+r_t &= \sigma(W_r x_t + U_r h_{t-1} + b_r) && \text{portão de reset}\\
+z_t &= \sigma(W_z x_t + U_z h_{t-1} + b_z) && \text{portão de atualização}\\
+n_t &= \tanh\big(W_n x_t + r_t \odot (U_n h_{t-1} + b_{hn}) + b_{in}\big) && \text{candidato}\\
+h_t &= (1 - z_t) \odot n_t + z_t \odot h_{t-1} && \text{novo estado}
 \end{aligned}""")
             with c2:
                 n_in = len(k["encoder"]["inputs"])

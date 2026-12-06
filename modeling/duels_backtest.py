@@ -1,19 +1,22 @@
-"""Backtest dos duelos: a GRU acerta quando e em que volta um carro chega a menos de 1 s do da frente?
+"""Backtest dos duelos: a rede acerta quando e em que volta um carro chega a menos de 1 s do da frente?
 
-Situações avaliadas: ao fim de cada volta t, cada carro que está de 1 a 5 s atrás do carro logo à
-frente (os dois com previsão da GRU em t e em pneu de pista seca). O que aconteceu de fato vem dos tempos
+Mede as duas redes, a GRU (modelo ao vivo em São Paulo) e a LSTM (ao vivo desde Las Vegas), com as
+mesmas situações. Situações avaliadas: ao fim de cada volta t, cada carro que está de 1 a 5 s atrás do
+carro logo à frente (os dois com previsão da rede em t e em pneu de pista seca). O que aconteceu de fato vem dos tempos
 de volta reais: gap_k = gap_0 + soma dos tempos de B − tempos de A. A situação é encerrada (censurada)
 na primeira volta com parada, safety car/VSC, pneu de chuva ou sem tempo de algum dos dois, porque a
 projeção supõe pista livre e nenhuma parada. Situações censuradas antes de um desfecho ficam de fora.
 
 Medidas, com o ingênuo (ritmo médio das últimas 3 voltas limpas de cada um) como comparação:
-- detecção: a GRU prevê disputa nas próximas 10 voltas (probabilidade >= 50%)? precisão e recall;
+- detecção: a rede prevê disputa nas próximas 10 voltas (probabilidade >= 50%)? precisão e recall;
 - volta: entre as disputas previstas que aconteceram, o erro da volta provável e a parte dentro de ±1 volta;
 - janela: a parte das disputas reais que começou dentro da janela de 80% (10% a 90%);
 - calibração: escore de Brier da probabilidade de disputa nas 10 voltas e a frequência real por faixa.
 
-O fator de largura `SIGMA_SCALE` é escolhido na validação para a janela cobrir ~80%; o teste e a corrida
-de São Paulo (previsões feitas ao vivo, só a parte em pneu liso) medem o resultado.
+O fator de largura `SIGMA_SCALE` foi escolhido na validação da GRU (12/11) para a janela cobrir ~80% e é o
+que roda no painel; as duas redes são medidas com ele, e a grade de larguras na validação de cada uma fica
+no resultado. O teste mede o resultado; para a GRU, também a corrida de São Paulo (previsões feitas ao
+vivo, só a parte em pneu liso). As corridas ao vivo da LSTM são medidas em modeling/duel_replay.py.
 
 Uso, a partir da pasta Neural_Stints:  .venv/Scripts/python -m modeling.duels_backtest
 """
@@ -29,7 +32,8 @@ from modeling import duels
 from modeling.results import RUNS, write_atomic
 
 ROOT = Path(__file__).resolve().parents[1]
-GRU_RUN, NAIVE_RUN = "gru_20261106_ens5", "naive_20261106"
+RUNS_BY_MODEL = {"gru": "gru_20261106_ens5", "lstm": "lstm_20261120_ens5"}
+NAIVE_RUN = "naive_20261106"
 LIVE_RACE = ROOT / "data" / "live" / "2026_interlagos_race"
 MAX_GAP = 5.0
 H = 10
@@ -110,26 +114,26 @@ def evaluate(sit: pd.DataFrame, arrays: dict, naive: dict, scale: float) -> dict
     base = real.mean()
     return {
         "situacoes": int(len(e)), "disputas_reais": int(real.sum()), "taxa_real": float(base),
-        "precisao_gru": float(tp.sum() / max(pred.sum(), 1)), "recall_gru": float(tp.sum() / max(real.sum(), 1)),
+        "precisao_rede": float(tp.sum() / max(pred.sum(), 1)), "recall_rede": float(tp.sum() / max(real.sum(), 1)),
         "precisao_ingenuo": float(ntp.sum() / max(npred.sum(), 1)), "recall_ingenuo": float(ntp.sum() / max(real.sum(), 1)),
-        "erro_volta_gru": float((e.loc[tp, "likely"] - e.loc[tp, "actual"]).abs().mean()),
-        "dentro_1_volta_gru": float(((e.loc[tp, "likely"] - e.loc[tp, "actual"]).abs() <= 1).mean()),
+        "erro_volta_rede": float((e.loc[tp, "likely"] - e.loc[tp, "actual"]).abs().mean()),
+        "dentro_1_volta_rede": float(((e.loc[tp, "likely"] - e.loc[tp, "actual"]).abs() <= 1).mean()),
         "erro_volta_ingenuo": float((e.loc[ntp, "naive"] - e.loc[ntp, "actual"]).abs().mean()),
         "dentro_1_volta_ingenuo": float(((e.loc[ntp, "naive"] - e.loc[ntp, "actual"]).abs() <= 1).mean()),
         "cobertura_janela_80": float(covered.sum() / max(real.sum(), 1)),
-        "brier_gru": float(((e["p"] - real.astype(float)) ** 2).mean()),
+        "brier_rede": float(((e["p"] - real.astype(float)) ** 2).mean()),
         "brier_taxa_constante": float(((base - real.astype(float)) ** 2).mean()),
         "calibracao": {str(k): {c: round(float(v), 3) for c, v in row.items()} for k, row in rel.iterrows()},
     }
 
 
-def run_data() -> tuple[pd.DataFrame, pd.DataFrame]:
+def run_data(run: str) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Previsões da validação e do teste (com o ingênuo) e as voltas reais dessas corridas."""
-    gru = pd.read_parquet(RUNS / GRU_RUN / "predictions.parquet",
+    net = pd.read_parquet(RUNS / run / "predictions.parquet",
                           columns=["split", "race_label", "driver", "t", "h", "time_p10", "time_p50", "time_p90"])
     nai = pd.read_parquet(RUNS / NAIVE_RUN / "predictions.parquet", columns=["race_label", "driver", "t", "h", "time_p50"])
     nai = nai[nai["h"] == 1].rename(columns={"time_p50": "naive"}).drop(columns="h")
-    pred = gru.merge(nai, on=["race_label", "driver", "t"], how="left")
+    pred = net.merge(nai, on=["race_label", "driver", "t"], how="left")
     laps = pd.read_parquet(ROOT / "data" / "processed" / "race_laps.parquet",
                            columns=["race_label", "driver", "lap", "lap_time", "position", "gap_ahead", "pit_in", "pit_out",
                                     "neutralised", "wet_tyre"])
@@ -156,32 +160,36 @@ def live_data() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    pred, laps = run_data()
-    out = {"gru_run": GRU_RUN, "naive_run": NAIVE_RUN, "battle_gap_s": duels.BATTLE_GAP, "max_gap_s": MAX_GAP, "horizon": H}
-    data = {}
-    for split in ("val", "test"):
-        p = pred[pred["split"] == split]
-        arrays, naive = forecast_arrays(p)
-        data[split] = (situations(laps[laps["race_label"].isin(p["race_label"].unique())], arrays), arrays, naive)
-    lp, ll = live_data()
-    arrays, naive = forecast_arrays(lp)
-    data["sao_paulo_ao_vivo"] = (situations(ll, arrays), arrays, naive)
+    out = {"naive_run": NAIVE_RUN, "battle_gap_s": duels.BATTLE_GAP, "max_gap_s": MAX_GAP, "horizon": H,
+           "sigma_scale": duels.SIGMA_SCALE, "models": {}}
+    for model, run in RUNS_BY_MODEL.items():
+        pred, laps = run_data(run)
+        data = {}
+        for split in ("val", "test"):
+            p = pred[pred["split"] == split]
+            arrays, naive = forecast_arrays(p)
+            data[split] = (situations(laps[laps["race_label"].isin(p["race_label"].unique())], arrays), arrays, naive)
+        if model == "gru":                         # São Paulo foi previsto ao vivo pela GRU
+            lp, ll = live_data()
+            arrays, naive = forecast_arrays(lp)
+            data["sao_paulo_ao_vivo"] = (situations(ll, arrays), arrays, naive)
 
-    grid = {s: evaluate(*data["val"], scale=s)["cobertura_janela_80"] for s in SCALES}
-    scale = min(grid, key=lambda s: abs(grid[s] - 0.80))
-    out["escolha_da_largura"] = {"cobertura_janela_80_na_validacao": {str(k): round(v, 3) for k, v in grid.items()}, "sigma_scale": scale}
-    print("largura da janela na validação (cobertura de 80%):", {k: round(v, 3) for k, v in grid.items()}, "-> escolhida", scale)
-    for name, args in data.items():
-        out[name] = evaluate(*args, scale=scale)
-        m = out[name]
-        print(f"\n{name}: {m['situacoes']} situações, {m['disputas_reais']} disputas ({m['taxa_real']:.0%})")
-        print(f"  detecção (10 voltas): GRU precisão {m['precisao_gru']:.0%} recall {m['recall_gru']:.0%} · "
-              f"ingênuo {m['precisao_ingenuo']:.0%} / {m['recall_ingenuo']:.0%}")
-        print(f"  volta: erro médio GRU {m['erro_volta_gru']:.2f} ({m['dentro_1_volta_gru']:.0%} a ±1) · "
-              f"ingênuo {m['erro_volta_ingenuo']:.2f} ({m['dentro_1_volta_ingenuo']:.0%} a ±1)")
-        print(f"  janela de 80%: {m['cobertura_janela_80']:.0%} das disputas · Brier {m['brier_gru']:.3f} "
-              f"(taxa constante {m['brier_taxa_constante']:.3f})")
-        print("  calibração:", m["calibracao"])
+        grid = {s: evaluate(*data["val"], scale=s)["cobertura_janela_80"] for s in SCALES}
+        best = min(grid, key=lambda s: abs(grid[s] - 0.80))
+        res = {"run": run, "escolha_da_largura": {"cobertura_janela_80_na_validacao": {str(k): round(v, 3) for k, v in grid.items()},
+                                                  "melhor_na_validacao": best, "usada": duels.SIGMA_SCALE}}
+        print(f"\n=== {model.upper()} ({run}) · largura na validação:", {k: round(v, 3) for k, v in grid.items()},
+              f"-> a desta rede seria {best}; usada {duels.SIGMA_SCALE}")
+        for name, args in data.items():
+            res[name] = m = evaluate(*args, scale=duels.SIGMA_SCALE)
+            print(f"{name}: {m['situacoes']} situações, {m['disputas_reais']} disputas ({m['taxa_real']:.0%})")
+            print(f"  detecção (10 voltas): rede precisão {m['precisao_rede']:.0%} recall {m['recall_rede']:.0%} · "
+                  f"ingênuo {m['precisao_ingenuo']:.0%} / {m['recall_ingenuo']:.0%}")
+            print(f"  volta: erro médio rede {m['erro_volta_rede']:.2f} ({m['dentro_1_volta_rede']:.0%} a ±1) · "
+                  f"ingênuo {m['erro_volta_ingenuo']:.2f} ({m['dentro_1_volta_ingenuo']:.0%} a ±1)")
+            print(f"  janela de 80%: {m['cobertura_janela_80']:.0%} das disputas · Brier {m['brier_rede']:.3f} "
+                  f"(taxa constante {m['brier_taxa_constante']:.3f})")
+        out["models"][model] = res
     dest = RUNS / f"duels_{date.today():%Y%m%d}"
     dest.mkdir(parents=True, exist_ok=True)
     write_atomic(dest / "metrics.json", lambda p: p.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8"))

@@ -5,15 +5,16 @@
 - Portões: quanto cada entrada pesa em cada portão do encoder e do decoder, o peso recorrente e o
   viés de cada portão.
 - Embeddings: o que a rede aprendeu de circuitos, pilotos e equipes, em 2 dimensões (PCA de uma semente).
-- Treino: curvas por semente com a parada antecipada, os hiperparâmetros e a busca que escolheu o
-  tamanho do estado e o dropout (bateria modeling.cells).
-- Avaliação: erro por horizonte contra a GRU e o ingênuo, calibração, recortes por composto e por
+- Treino e teste: os dados e a divisão cronológica, o ciclo de treino, as curvas por semente com a parada
+  antecipada, os hiperparâmetros e a busca que escolheu o tamanho do estado e o dropout (modeling.cells).
+- Avaliação, ritmo: erro por horizonte contra a GRU e o ingênuo, calibração, recortes por composto e por
   stint, por corrida e o erro das previsões feitas ao vivo.
+- Avaliação, duelos: o backtest dos duelos (modeling.duels_backtest) e as corridas ao vivo (modeling.duel_replay).
+O que a aba GRU mostra igual fica em dashboard/nets.py.
 
 O painel não abre o model.pt (a demo roda no navegador, sem PyTorch): sem a ficha, as seções de
 arquitetura, portões e embeddings pedem para rodar modeling/model_card.py.
 """
-import json
 
 import numpy as np
 import pandas as pd
@@ -22,38 +23,11 @@ import streamlit as st
 
 from dashboard import data
 from dashboard.model_tab import SPLIT_LABEL, tile
+from dashboard.nets import (CAT_PT, FEATURE_PT, architecture_svg, card, chart, duels_section, early_stop_table,
+                            hyper_table, layers_table, process_section)
 from modeling.figures import THEMES, base_layout, coverage_by_horizon, grouped_bars, mae_by_horizon, training_curve
 
 C = THEMES["dark"]
-FEATURE_PT = {
-    "pace_in": "ritmo da volta", "s1_pace": "ritmo no setor 1", "s2_pace": "ritmo no setor 2", "s3_pace": "ritmo no setor 3",
-    "speed_i1_rel": "velocidade no ponto 1", "speed_i2_rel": "velocidade no ponto 2", "speed_fl_rel": "velocidade na linha",
-    "speed_st_rel": "velocidade no speed trap", "gap_ahead": "gap para o da frente", "gap_leader": "gap para o líder",
-    "position": "posição", "track_temp": "temperatura da pista", "air_temp": "temperatura do ar", "humidity": "umidade",
-    "clean_live": "volta limpa", "neutralised": "SC/VSC", "yellow": "bandeira amarela", "traffic": "tráfego",
-    "rain": "chuva", "race_progress": "progresso da corrida", "laps_remaining": "voltas restantes",
-    "tyre_life": "idade do pneu", "stint_lap": "volta no stint", "stint": "número do stint", "fresh_tyre": "pneu novo",
-    "pit_in": "entrada no box", "pit_out": "saída do box", "is_soft": "pneu macio", "is_medium": "pneu médio",
-    "is_hard": "pneu duro", "laps_total": "voltas da corrida", "ref_from_quali": "referência do quali",
-}
-CAT_PT = {"circuit": "circuito", "driver": "piloto", "team_year": "equipe-ano", "regulation": "regulamento"}
-HYPER = [  # (chave, nome, para que serve)
-    ("hidden", "Estado (h e c)", "unidades de cada LSTM: a memória da corrida"),
-    ("context", "Contexto estático", "resumo de circuito, piloto, equipe e regulamento"),
-    ("dropout", "Dropout", "zera ao acaso partes do estado inicial e da saída do decoder no treino"),
-    ("cat_dropout", "Dropout das categorias", "troca ao acaso a categoria por <unk>, para a rede saber lidar com pilotos e circuitos novos"),
-    ("lr", "Taxa de aprendizado (Adam)", "tamanho do passo do otimizador"),
-    ("weight_decay", "Decaimento dos pesos", "puxa os pesos para zero (regularização L2)"),
-    ("batch", "Lote", "corridas de um piloto por passo do otimizador"),
-    ("max_epochs", "Máximo de épocas", "limite do treino"),
-    ("patience", "Paciência (parada antecipada)", "épocas sem melhora na validação antes de parar"),
-    ("clip", "Corte do gradiente", "norma máxima do gradiente, contra explosões na retropropagação no tempo"),
-]
-
-
-def card(run_id: str) -> dict | None:
-    path = data.RUNS / run_id / "model_card.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
 def search_table(cfg: dict) -> pd.DataFrame | None:
@@ -66,42 +40,6 @@ def search_table(cfg: dict) -> pd.DataFrame | None:
 
 
 # ------------------------------------------------------------------ figuras
-def architecture_svg(k: dict) -> str:
-    """O encoder–decoder com as dimensões do modelo."""
-    f, h, ctx = k["features"], k["hidden"], k["context"]
-    cell = k["cell"].upper()
-    emb = " · ".join(f"{CAT_PT.get(c, c)} ({d})" for c, d in zip(f["static_cat"], [e["dims"] for e in k["embeddings"].values()]))
-    box = lambda x, y, w, hh, title, lines, color: (
-        f"<rect x='{x}' y='{y}' width='{w}' height='{hh}' rx='8' fill='#161b22' stroke='{color}' stroke-width='1.6'/>"
-        f"<text x='{x + 12}' y='{y + 22}' fill='#e6edf3' font-size='14' font-weight='600'>{title}</text>" +
-        "".join(f"<text x='{x + 12}' y='{y + 42 + 17 * i}' fill='#9aa4af' font-size='12'>{t}</text>" for i, t in enumerate(lines)))
-    arrow = lambda x1, y1, x2, y2: (f"<line x1='{x1}' y1='{y1}' x2='{x2}' y2='{y2}' stroke='#7d8590' stroke-width='1.6' "
-                                   f"marker-end='url(#arr)'/>")
-    g = C["lstm"]
-    parts = ["<svg viewBox='0 0 1180 390' width='100%' role='img' aria-label='arquitetura da rede' "
-             "style='font-family:system-ui,-apple-system,Segoe UI,sans-serif'>",
-             "<defs><marker id='arr' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto'>"
-             "<path d='M0,0 L10,5 L0,10 z' fill='#7d8590'/></marker></defs>",
-             box(10, 30, 250, 118, "Voltas 1 … t (o passado)", [f"{len(f['observed'])} observadas: ritmo, setores,",
-                 "velocidades, gaps, clima, bandeiras", f"{len(f['known'])} conhecidas: pneu, idade, stint,", "paradas, progresso"], "#30363d"),
-             box(300, 30, 230, 118, f"Encoder {cell}", [f"{h} unidades · 4 portões", "lê a corrida volta a volta",
-                 f"entrada: {len(f['observed']) + len(f['known']) + ctx} por volta"], g),
-             box(570, 46, 150, 86, "Estado na volta t", ["memória (c) e", f"saída (h), {h} cada"], g),
-             box(760, 30, 230, 118, f"Decoder {cell}", [f"{h} unidades · 4 portões", f"{k['horizon']} passos: voltas t+1 … t+{k['horizon']}",
-                 f"entrada: {len(f['known']) + ctx} por volta"], g),
-             box(1020, 30, 150, 118, "Saída", ["dropout 0,1", f"linear {h} → 3", "p10 ≤ p50 ≤ p90", "do ritmo relativo"], "#3987e5"),
-             box(760, 196, 230, 86, "Voltas t+1 … t+10", [f"só as {len(f['known'])} conhecidas: pneu,", "paradas, progresso (nunca o ritmo)"], "#30363d"),
-             box(10, 250, 520, 118, "Contexto estático", [f"embeddings: {emb}", f"+ {len(f['static_x'])} numéricas: voltas da corrida, referência do quali",
-                 f"→ linear {ctx} + tanh: inicializa h e c do encoder", "e entra em cada volta do encoder e do decoder"], "#d29922"),
-             arrow(260, 89, 296, 89), arrow(530, 89, 566, 89), arrow(720, 89, 756, 89), arrow(990, 89, 1016, 89),
-             arrow(875, 196, 875, 152),
-             arrow(330, 250, 360, 152), arrow(530, 300, 800, 152),
-             "<text x='1095' y='175' fill='#9aa4af' font-size='12' text-anchor='middle'>× referência</text>",
-             "<text x='1095' y='192' fill='#9aa4af' font-size='12' text-anchor='middle'>= tempo de volta</text>",
-             "</svg>"]
-    return "".join(parts)
-
-
 def gate_heatmap(gs: dict, title: str) -> go.Figure:
     """Peso médio absoluto de cada entrada em cada portão; as 16 entradas do contexto viram uma linha (média)."""
     w = np.array(gs["input_weight"])
@@ -134,12 +72,17 @@ def gate_bars(k: dict) -> go.Figure:
     return fig
 
 
-def embedding_scatter(e: dict, cat: str) -> go.Figure:
+def embedding_scatter(e: dict, cat: str, highlight: str | None = None, height: int = 460) -> go.Figure:
     names = e["names"]
     keep = [i for i, n in enumerate(names) if n != "<unk>"]
+    hi = highlight in names
     fig = go.Figure(go.Scatter(x=[e["x"][i] for i in keep], y=[e["y"][i] for i in keep], mode="markers+text",
                                text=[names[i] for i in keep], textposition="top center",
-                               textfont=dict(color=C["ink2"], size=11), marker=dict(size=9, color=C["lstm"]),
+                               textfont=dict(color=[C["ink"] if names[i] == highlight else (C["muted"] if hi else C["ink2"])
+                                                    for i in keep], size=11),
+                               marker=dict(size=[14 if names[i] == highlight else 9 for i in keep],
+                                           color=["#d29922" if names[i] == highlight else C["lstm"] for i in keep],
+                                           opacity=[1 if names[i] == highlight or not hi else 0.55 for i in keep]),
                                hovertemplate="%{text}<extra></extra>"))
     if "<unk>" in names:
         i = names.index("<unk>")
@@ -150,7 +93,7 @@ def embedding_scatter(e: dict, cat: str) -> go.Figure:
     ax = (lambda i: f"componente {i + 1} ({var[i]:.0%} da variância)") if e["pca"] else (lambda i: f"dimensão {i + 1}")
     fig.update_xaxes(title_text=ax(0))
     fig.update_yaxes(title_text=ax(1))
-    fig = base_layout(fig, 460, "dark", top=30)
+    fig = base_layout(fig, height, "dark", top=30)
     fig.update_layout(hovermode="closest", showlegend=False)
     return fig
 
@@ -272,7 +215,8 @@ def render() -> None:
     tile(cols[4], "Treino", f"{cfg['train_seconds'] / 60:.0f} min",
          f"melhores épocas {min(ens['best_epochs'])}–{max(ens['best_epochs'])} · CPU" if ens else "")
 
-    arch, gates, emb, train, ev = st.tabs(["Arquitetura", "Portões", "Embeddings", "Treino", "Avaliação"])
+    arch, gates, emb, train, ev, duel = st.tabs(["Arquitetura", "Portões", "Embeddings", "Treino e teste",
+                                                 "Avaliação: ritmo", "Avaliação: duelos"])
 
     with arch:
         if k is None:
@@ -284,15 +228,7 @@ def render() -> None:
                        "a outra. No treino e no teste, essas variáveis são as reais (inclusive as paradas); ao vivo, é o "
                        "cenário A: mesmo pneu, sem parada. A saída é o ritmo relativo à melhor volta do piloto no quali; "
                        "vezes essa referência, vira tempo de volta.")
-            layers = pd.DataFrame(k["layers"]).rename(columns={"camada": "Camada", "tipo": "Tipo", "entrada": "Entrada",
-                                                               "saida": "Saída", "parametros": "Parâmetros"})
-            st.dataframe(layers, hide_index=True, width="stretch",
-                         column_config={"Parâmetros": st.column_config.NumberColumn(format="%d")})
-            thousands = lambda v: f"{v:,}".replace(",", ".")
-            st.caption(f"Total por rede: {thousands(k['params_member'])} parâmetros; o ensemble tem {k['members']} redes, "
-                       f"{thousands(k['params_total'])} no total. " +
-                       f"Os dois LSTMs têm {k['cell'].upper() == 'LSTM' and 4 or 3} blocos de pesos de {k['hidden']} unidades "
-                       "cada (um por portão), por isso os 10 mil parâmetros do encoder.")
+            layers_table(k)
             st.markdown("**A célula LSTM**")
             c1, c2 = st.columns([3, 2])
             with c1:
@@ -354,42 +290,23 @@ h_t &= o_t \odot \tanh(c_t) && \text{saída}
                        "eixos, por isso não há média entre elas. <unk> é a categoria de quem não estava no treino.")
 
     with train:
+        process_section(run_id, k, cfg, "lstm")
         hist = R.get("history")
         if hist is not None:
             c1, c2 = st.columns(2)
             with c1:
                 st.markdown("**Perda por época (pinball, alvo padronizado)**")
-                st.plotly_chart(training_curve(hist), width="stretch", config={"displaylogo": False})
+                chart(training_curve(hist))
             with c2:
                 st.markdown("**Erro na validação, 1 volta à frente**")
-                st.plotly_chart(mae_h1_curve(hist), width="stretch", config={"displaylogo": False})
-            stop = hist.groupby("seed").agg(épocas=("epoch", "max"), melhor=("val_loss", "idxmin"))
-            stop["melhor época"] = hist.loc[stop["melhor"], "epoch"].to_numpy()
-            stop["perda na validação"] = hist.loc[stop["melhor"], "val_loss"].to_numpy()
-            stop["MAE h=1 (s)"] = hist.loc[stop["melhor"], "val_mae_h1"].to_numpy()
-            stop["segundos por época"] = hist.groupby("seed")["seconds"].mean().to_numpy()
-            stop = stop.drop(columns="melhor").reset_index().rename(columns={"seed": "semente", "épocas": "épocas rodadas"})
-            st.dataframe(stop, hide_index=True, width="stretch",
-                         column_config={"perda na validação": st.column_config.NumberColumn(format="%.4f"),
-                                        "MAE h=1 (s)": st.column_config.NumberColumn(format="%.3f"),
-                                        "segundos por época": st.column_config.NumberColumn(format="%.1f")})
-            st.caption(f"Parada antecipada: cada semente treina até {hp['patience']} épocas seguidas sem melhorar a perda na "
-                       f"validação e volta aos pesos da melhor época. Por isso cada uma roda a melhor época + {hp['patience']}. "
-                       "A perda de treino segue caindo depois da melhor época, enquanto a de validação para ou sobe: o começo "
-                       "do sobreajuste, que a parada corta.")
+                chart(mae_h1_curve(hist))
+            early_stop_table(hist, hp["patience"])
         st.markdown("**Hiperparâmetros**")
-        rows = [{"hiperparâmetro": name, "valor": str(hp[key]).replace(".", ","), "para que serve": why}
-                for key, name, why in HYPER if key in hp]
-        rows.append({"hiperparâmetro": "Perda", "valor": "pinball nos quantis 0,1, 0,5 e 0,9",
-                     "para que serve": "ensina a mediana e a faixa de 80% ao mesmo tempo; só nas voltas limpas"})
-        rows.append({"hiperparâmetro": "Embeddings", "valor": ", ".join(f"{CAT_PT.get(c, c)} {d}" for c, d in hp["emb_dims"].items()),
-                     "para que serve": "dimensões dos vetores das categorias"})
-        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        hyper_table(hp)
         s = search_table(cfg)
         if s is not None:
             st.markdown("**A escolha do tamanho e do dropout**")
-            st.plotly_chart(search_figure(s, ("lstm", hp["hidden"], hp["dropout"])), width="stretch",
-                            config={"displaylogo": False})
+            chart(search_figure(s, ("lstm", hp["hidden"], hp["dropout"])))
             st.caption("Cada configuração treinada com 5 sementes, na mesma divisão; o critério é a perda pinball média na "
                        "validação (o teste não entra na escolha). Em verde, a escolhida; em azul, as GRUs. O estado de 64 "
                        "aprende rápido e sobreajusta cedo (melhor época ~9) e o de 26 fica curto; o dropout de 0,2 empata "
@@ -432,3 +349,6 @@ h_t &= o_t \odot \tanh(c_t) && \text{saída}
                      column_config={c: st.column_config.NumberColumn(format="%.3f")
                                     for c in ("MAE LSTM (s)", "MAE GRU (s)", "MAE ingênuo (s)")} |
                      {"cobertura p10–p90": st.column_config.NumberColumn(format="percent")})
+
+    with duel:
+        duels_section("lstm", run_id)

@@ -1,0 +1,256 @@
+{
+ "naive_run": "naive_20261106",
+ "battle_gap_s": 1.0,
+ "max_gap_s": 5.0,
+ "horizon": 10,
+ "sigma_scale": 0.5,
+ "models": {
+  "gru": {
+   "run": "gru_20261106_ens5",
+   "escolha_da_largura": {
+    "cobertura_janela_80_na_validacao": {
+     "0.5": 0.805,
+     "0.75": 0.945,
+     "1.0": 0.979,
+     "1.25": 0.982,
+     "1.5": 0.988,
+     "2.0": 0.997,
+     "2.5": 1.0
+    },
+    "melhor_na_validacao": 0.5,
+    "usada": 0.5
+   },
+   "val": {
+    "situacoes": 809,
+    "disputas_reais": 328,
+    "taxa_real": 0.4054388133498146,
+    "precisao_rede": 0.8008849557522124,
+    "recall_rede": 0.551829268292683,
+    "precisao_ingenuo": 0.7366255144032922,
+    "recall_ingenuo": 0.5457317073170732,
+    "erro_volta_rede": 1.287292817679558,
+    "dentro_1_volta_rede": 0.7513812154696132,
+    "erro_volta_ingenuo": 1.335195530726257,
+    "dentro_1_volta_ingenuo": 0.6983240223463687,
+    "cobertura_janela_80": 0.8048780487804879,
+    "brier_rede": 0.16288043792182028,
+    "brier_taxa_constante": 0.24105818197930878,
+    "calibracao": {
+     "(-0.001, 0.2]": {
+      "n": 288.0,
+      "previsto": 0.082,
+      "real": 0.128
+     },
+     "(0.2, 0.4]": {
+      "n": 218.0,
+      "previsto": 0.292,
+      "real": 0.353
+     },
+     "(0.4, 0.6]": {
+      "n": 128.0,
+      "previsto": 0.488,
+      "real": 0.477
+     },
+     "(0.6, 0.8]": {
+      "n": 82.0,
+      "previsto": 0.703,
+      "real": 0.78
+     },
+     "(0.8, 1.0]": {
+      "n": 93.0,
+      "previsto": 0.94,
+      "real": 0.957
+     }
+    }
+   },
+   "test": {
+    "situacoes": 515,
+    "disputas_reais": 194,
+    "taxa_real": 0.3766990291262136,
+    "precisao_rede": 0.8162162162162162,
+    "recall_rede": 0.7783505154639175,
+    "precisao_ingenuo": 0.7486338797814208,
+    "recall_ingenuo": 0.7061855670103093,
+    "erro_volta_rede": 0.7019867549668874,
+    "dentro_1_volta_rede": 0.8609271523178808,
+    "erro_volta_ingenuo": 0.9197080291970803,
+    "dentro_1_volta_ingenuo": 0.7591240875912408,
+    "cobertura_janela_80": 0.9329896907216495,
+    "brier_rede": 0.12000006583046252,
+    "brier_taxa_constante": 0.23479687058158172,
+    "calibracao": {
+     "(-0.001, 0.2]": {
+      "n": 139.0,
+      "previsto": 0.079,
+      "real": 0.086
+     },
+     "(0.2, 0.4]": {
+      "n": 129.0,
+      "previsto": 0.287,
+      "real": 0.078
+     },
+     "(0.4, 0.6]": {
+      "n": 94.0,
+      "previsto": 0.48,
+      "real": 0.415
+     },
+     "(0.6, 0.8]": {
+      "n": 53.0,
+      "previsto": 0.693,
+      "real": 0.698
+     },
+     "(0.8, 1.0]": {
+      "n": 100.0,
+      "previsto": 0.942,
+      "real": 0.96
+     }
+    }
+   },
+   "sao_paulo_ao_vivo": {
+    "situacoes": 160,
+    "disputas_reais": 80,
+    "taxa_real": 0.5,
+    "precisao_rede": 0.8412698412698413,
+    "recall_rede": 0.6625,
+    "precisao_ingenuo": 0.7761194029850746,
+    "recall_ingenuo": 0.65,
+    "erro_volta_rede": 1.1132075471698113,
+    "dentro_1_volta_rede": 0.7358490566037735,
+    "erro_volta_ingenuo": 1.2307692307692308,
+    "dentro_1_volta_ingenuo": 0.7307692307692307,
+    "cobertura_janela_80": 0.8,
+    "brier_rede": 0.16631172627382146,
+    "brier_taxa_constante": 0.25,
+    "calibracao": {
+     "(-0.001, 0.2]": {
+      "n": 58.0,
+      "previsto": 0.076,
+      "real": 0.19
+     },
+     "(0.2, 0.4]": {
+      "n": 25.0,
+      "previsto": 0.303,
+      "real": 0.32
+     },
+     "(0.4, 0.6]": {
+      "n": 22.0,
+      "previsto": 0.501,
+      "real": 0.636
+     },
+     "(0.6, 0.8]": {
+      "n": 22.0,
+      "previsto": 0.701,
+      "real": 0.773
+     },
+     "(0.8, 1.0]": {
+      "n": 33.0,
+      "previsto": 0.928,
+      "real": 0.909
+     }
+    }
+   }
+  },
+  "lstm": {
+   "run": "lstm_20261120_ens5",
+   "escolha_da_largura": {
+    "cobertura_janela_80_na_validacao": {
+     "0.5": 0.817,
+     "0.75": 0.915,
+     "1.0": 0.979,
+     "1.25": 0.982,
+     "1.5": 0.994,
+     "2.0": 0.997,
+     "2.5": 1.0
+    },
+    "melhor_na_validacao": 0.5,
+    "usada": 0.5
+   },
+   "val": {
+    "situacoes": 809,
+    "disputas_reais": 328,
+    "taxa_real": 0.4054388133498146,
+    "precisao_rede": 0.8018867924528302,
+    "recall_rede": 0.5182926829268293,
+    "precisao_ingenuo": 0.7366255144032922,
+    "recall_ingenuo": 0.5457317073170732,
+    "erro_volta_rede": 1.2705882352941176,
+    "dentro_1_volta_rede": 0.7705882352941177,
+    "erro_volta_ingenuo": 1.335195530726257,
+    "dentro_1_volta_ingenuo": 0.6983240223463687,
+    "cobertura_janela_80": 0.8170731707317073,
+    "brier_rede": 0.16149338253171583,
+    "brier_taxa_constante": 0.24105818197930878,
+    "calibracao": {
+     "(-0.001, 0.2]": {
+      "n": 284.0,
+      "previsto": 0.082,
+      "real": 0.12
+     },
+     "(0.2, 0.4]": {
+      "n": 231.0,
+      "previsto": 0.291,
+      "real": 0.346
+     },
+     "(0.4, 0.6]": {
+      "n": 119.0,
+      "previsto": 0.481,
+      "real": 0.546
+     },
+     "(0.6, 0.8]": {
+      "n": 78.0,
+      "previsto": 0.691,
+      "real": 0.705
+     },
+     "(0.8, 1.0]": {
+      "n": 97.0,
+      "previsto": 0.931,
+      "real": 0.969
+     }
+    }
+   },
+   "test": {
+    "situacoes": 515,
+    "disputas_reais": 194,
+    "taxa_real": 0.3766990291262136,
+    "precisao_rede": 0.8225806451612904,
+    "recall_rede": 0.788659793814433,
+    "precisao_ingenuo": 0.7486338797814208,
+    "recall_ingenuo": 0.7061855670103093,
+    "erro_volta_rede": 0.8758169934640523,
+    "dentro_1_volta_rede": 0.8366013071895425,
+    "erro_volta_ingenuo": 0.9197080291970803,
+    "dentro_1_volta_ingenuo": 0.7591240875912408,
+    "cobertura_janela_80": 0.9432989690721649,
+    "brier_rede": 0.11594896311780992,
+    "brier_taxa_constante": 0.23479687058158172,
+    "calibracao": {
+     "(-0.001, 0.2]": {
+      "n": 149.0,
+      "previsto": 0.08,
+      "real": 0.047
+     },
+     "(0.2, 0.4]": {
+      "n": 121.0,
+      "previsto": 0.294,
+      "real": 0.132
+     },
+     "(0.4, 0.6]": {
+      "n": 92.0,
+      "previsto": 0.481,
+      "real": 0.391
+     },
+     "(0.6, 0.8]": {
+      "n": 60.0,
+      "previsto": 0.693,
+      "real": 0.767
+     },
+     "(0.8, 1.0]": {
+      "n": 93.0,
+      "previsto": 0.945,
+      "real": 0.957
+     }
+    }
+   }
+  }
+ }
+}

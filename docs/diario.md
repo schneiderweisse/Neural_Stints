@@ -4,6 +4,29 @@ Registro do que foi feito e decidido em cada dia de trabalho, da entrada mais re
 
 ## 6 de dezembro de 2026
 
+### Abas das redes e aba Extras, para a apresentação
+
+- **Objetivo:** preparar as abas GRU e LSTM para a apresentação de 8/12 na turma de Redes Neurais: como as redes foram treinadas e testadas, os parâmetros e hiperparâmetros, e a avaliação no ritmo e nos duelos. E uma aba nova, **Extras**, com a LSTM por dentro.
+- **Abas GRU e LSTM:** o que as duas mostram igual fica em `dashboard/nets.py`. A GRU virou subabas, como a LSTM.
+  - **Treino e teste:** a divisão por corrida e em ordem cronológica num gráfico do calendário: 91 corridas de treino (2022 a 2026), 4 de validação (Zandvoort, Monza, Madring, Baku) e 3 de teste (Singapura, Austin, México). Uma tabela dá as sequências piloto-corrida, as voltas, as voltas limpas e as origens de previsão de cada divisão.
+  - **O ciclo de treino em diagrama:** embaralha, lote de 32, forward, pinball, backward com corte e Adam, validação, parada antecipada e ensemble de 5 sementes. Depois vêm as curvas por semente, os hiperparâmetros e a busca que os escolheu.
+  - **Só na GRU:** a arquitetura com a célula GRU (equações e a comparação com a LSTM) e a busca de 06/11 (estado × dropout × taxa).
+  - **Avaliação: duelos (subaba nova):** a conta do gap projetado, os números do teste contra o ingênuo, a tabela por divisão e a calibração da chance de disputa. Na LSTM, também as corridas ao vivo (Las Vegas, Catar e Abu Dhabi, de `modeling.duel_replay`).
+- **Backtest dos duelos da LSTM:** o `modeling.duels_backtest` passou a medir as duas redes nas mesmas situações, com a largura em uso (s = 0,5), em `runs/duels_20261206`. Os números da GRU reproduzem os de 12/11.
+  - **Teste:** a LSTM teve precisão de 82%, recall de 79%, 84% a ±1 volta, 94% na janela e Brier de 0,116. A GRU teve 82%, 78%, 86%, 93% e 0,120; o ingênuo, 75% de precisão e 71% de recall.
+  - **Validação:** para a LSTM, a largura que cobre 80% também seria 0,5 (82%).
+- **Ficha do modelo (`modeling.model_card`):** agora lê também a GRU (o checkpoint da v0 não guardava a célula). Ela guarda os vetores dos embeddings e o tamanho de cada divisão.
+- **Aba Extras (`dashboard/extras_tab.py`):** a LSTM por dentro em Austin 2026, uma corrida de teste, com Antonelli, Leclerc e Norris.
+  - **Traço (`modeling/model_trace.py`, novo):** roda a semente 1 passo a passo, com a conta da célula feita à mão a partir dos pesos (i, f, g, o, c e h).
+  - **Conferência do traço:** o h e o c batem com os da `nn.LSTM` (diferença abaixo de 1e-4). A média das 5 redes reproduz as previsões publicadas.
+  - **Arquivo do traço:** `runs/lstm_20261120_ens5/trace.json`, com 1,2 MB (0,3 MB em gzip na demo).
+  - **Embeddings:** o one-hot vezes a matriz de embedding, os vizinhos pelo cosseno, o mapa em 2D e o caminho até o contexto, o h₀ e o c₀.
+  - **Da volta ao tensor:** as 30 entradas de uma volta (valor bruto e padronizado) e a sequência inteira que o encoder lê, num mapa de calor.
+  - **Dentro da célula LSTM:** um player em HTML/JS (`dashboard/lstm_cell_player.html`) com a célula desenhada. Mostra as entradas, os quatro portões, a memória e a saída das 32 unidades, volta a volta no encoder ou passo a passo no decoder, com a previsão e o tempo real. Com o mouse numa unidade, aparece a conta com os números.
+  - **A corrida pelos portões:** cada portão e a memória das 32 unidades ao longo da corrida, e as médias.
+- **Achado para a apresentação:** nas voltas de SC/VSC (2 e 51 a 53), o portão de esquecimento médio sobe para cerca de 0,7 (até 0,81). O de entrada cai para cerca de 0,3 (até 0,22). Nas voltas limpas, ficam em 0,52 e 0,46. A rede segura a memória e escreve menos quando a volta não diz nada sobre o ritmo. As maiores mudanças da memória vêm na largada, nas voltas depois do SC e na saída do box.
+- **Demo:** as abas novas e os arquivos delas (fichas, busca da GRU, traço e duelos) entram no `demo/build.py export`. Conferida localmente.
+
 ### GP de Abu Dhabi: corrida reconstruída, previsões, Replay e Stints
 
 - **O que aconteceu:** a corrida (10h00, 58 voltas) não foi gravada ao vivo, porque o stack não foi aberto a tempo. Os treinos livres e o quali também não foram gravados. À tarde, o processo foi refeito com os dados publicados depois da corrida.

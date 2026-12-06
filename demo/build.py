@@ -6,7 +6,9 @@ Dois passos:
     python demo/build.py site demo/_site           # site estático -> demo/_site/ (o GitHub Actions faz isto)
 
 `export` precisa dos dados do projeto, que ficam fora do git (runs/, data/processed, data/live), e por
-isso roda na máquina de quem treinou. Ele copia o run da GRU e o do ingênuo mostrados na demo, as
+isso roda na máquina de quem treinou. Ele copia o run da GRU e o do ingênuo mostrados na demo (com a
+ficha do modelo e a busca de hiperparâmetros), o da LSTM com o traço da aba Extras (trace.json, em gzip),
+o backtest dos duelos mais recente (runs/duels_<data>/metrics.json), as
 voltas das corridas de validação e teste e calcula a reprodução das corridas gravadas a cada 30 s, só
 com o que o painel usa (`replay.json.gz`, no lugar do fluxo bruto). Uma gravação em partes (o gravador
 reiniciado no meio da corrida: recording.jsonl, recording_2.jsonl…) vira uma reprodução só, com o
@@ -35,9 +37,10 @@ FILES = DEMO / "files"
 CODE = ["dashboard/__init__.py", "dashboard/data.py", "dashboard/layout.py", "dashboard/live_tab.py",
         "dashboard/model_tab.py", "dashboard/tasks_tab.py", "dashboard/duels_view.py", "dashboard/map_tab.py",
         "dashboard/replay_tab.py", "dashboard/replay_player.html", "dashboard/lstm_tab.py", "dashboard/stints_tab.py",
+        "dashboard/nets.py", "dashboard/extras_tab.py", "dashboard/lstm_cell_player.html",
         "live/__init__.py", "live/feed.py",
         "live/laps.py", "modeling/__init__.py", "modeling/duels.py", "modeling/figures.py"]
-RUN_FILES = ["config.json", "metrics.json", "history.csv", "predictions.parquet"]
+RUN_FILES = ["config.json", "metrics.json", "history.csv", "predictions.parquet", "model_card.json"]
 REPLAY_SESSIONS = ["2026_yas_marina_circuit_race", "2026_lusail_race", "2026_las_vegas_race", "2026_interlagos_race",
                    "2019_hockenheim_race"]
 RACE_REPLAYS = ROOT / "data" / "processed" / "replay"     # aba Replay: corrida pela telemetria e duelos previstos
@@ -134,8 +137,30 @@ def newest(prefix: str) -> Path:
     return runs[-1]
 
 
+def copy_battery(run: Path) -> None:
+    """O summary.csv da bateria que treinou os membros do ensemble (a busca de hiperparâmetros das abas)."""
+    cfg = json.loads((run / "config.json").read_text(encoding="utf-8"))
+    for battery in {m.split("/")[0] for m in (cfg.get("ensemble") or {}).get("member_paths", [])}:
+        src = ROOT / "runs" / battery / "summary.csv"
+        if src.exists():
+            (FILES / "runs" / battery).mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, FILES / "runs" / battery / "summary.csv")
+
+
+def export_duels() -> None:
+    """O backtest dos duelos mais recente com as duas redes (aba GRU e LSTM, Avaliação: duelos)."""
+    for d in sorted((ROOT / "runs").glob("duels_*"), key=lambda p: p.name, reverse=True):
+        path = d / "metrics.json"
+        if path.exists() and "models" in json.loads(path.read_text(encoding="utf-8")):
+            (FILES / "runs" / d.name).mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, FILES / "runs" / d.name / "metrics.json")
+            print(f"duelos: {d.name}")
+            return
+    print("aviso: nenhum runs/duels_* com as duas redes; rode  python -m modeling.duels_backtest")
+
+
 def export_lstm(run: Path) -> None:
-    """O run da LSTM das abas LSTM e Stints, enxuto, e o resumo da bateria que escolheu os hiperparâmetros."""
+    """O run da LSTM das abas LSTM, Stints e Extras, enxuto, e o resumo da bateria que escolheu os hiperparâmetros."""
     import pandas as pd
     dest = FILES / "runs" / run.name
     dest.mkdir(parents=True, exist_ok=True)
@@ -144,12 +169,11 @@ def export_lstm(run: Path) -> None:
     for name in LSTM_FILES:
         shutil.copy2(run / name, dest / name)
     pd.read_parquet(run / "predictions.parquet", columns=LSTM_PREDICTION_COLUMNS).to_parquet(dest / "predictions.parquet", index=False)
-    cfg = json.loads((run / "config.json").read_text(encoding="utf-8"))
-    for battery in {m.split("/")[0] for m in (cfg.get("ensemble") or {}).get("member_paths", [])}:
-        src = ROOT / "runs" / battery / "summary.csv"
-        if src.exists():
-            (FILES / "runs" / battery).mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, FILES / "runs" / battery / "summary.csv")
+    if (run / "trace.json").exists():        # aba Extras: a célula por dentro (modeling/model_trace.py)
+        (dest / "trace.json.gz").write_bytes(gzip.compress((run / "trace.json").read_bytes(), compresslevel=9, mtime=0))
+    else:
+        print(f"aviso: falta {run / 'trace.json'} (aba Extras): rode  python -m modeling.model_trace {run}")
+    copy_battery(run)
     print(f"run {run.name}: {sum(f.stat().st_size for f in dest.iterdir()) / 1e6:.1f} MB")
 
 
@@ -165,8 +189,10 @@ def export(gru: Path | None, naive: Path | None, lstm: Path | None = None) -> No
         for name in RUN_FILES:
             if (run / name).exists():
                 shutil.copy2(run / name, dest / name)
+        copy_battery(run)
         print(f"run {run.name}: {sum(f.stat().st_size for f in dest.iterdir()) / 1e6:.1f} MB")
     export_lstm(lstm or newest("lstm"))
+    export_duels()
 
     pred = pd.read_parquet(FILES / "runs" / (gru or newest("gru")).name / "predictions.parquet", columns=["race_label"])
     races = pred["race_label"].unique()

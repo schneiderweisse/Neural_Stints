@@ -8,8 +8,10 @@ membro do ensemble e grava runs/<run>/model_card.json com:
   sobre as unidades do estado e os membros), o peso recorrente médio e o viés de cada portão. As
   entradas numéricas chegam padronizadas, então a ordem de grandeza dos pesos é comparável entre elas;
   as booleanas chegam como 0/1;
-- os embeddings (circuito, piloto, equipe-ano, regulamento) de um membro, projetados em 2 dimensões
-  por PCA. Cada semente aprende o seu próprio sistema de eixos, por isso não dá para tirar a média.
+- os embeddings (circuito, piloto, equipe-ano, regulamento) de um membro: os vetores e a projeção em 2 dimensões
+  por PCA. Cada semente aprende o seu próprio sistema de eixos, por isso não dá para tirar a média;
+- o tamanho de cada divisão do dataset (corridas, sequências piloto-corrida, voltas, voltas limpas e
+  janelas de previsão), para a explicação do treino e do teste.
 
 Uso, a partir da pasta Neural_Stints:
     .venv/Scripts/python -m modeling.model_card runs/lstm_20261120_ens5
@@ -21,6 +23,8 @@ from pathlib import Path
 
 import numpy as np
 import torch
+
+from pipeline.sequences import dataset_paths, load
 
 GATES = {"lstm": ["entrada (i)", "esquecimento (f)", "candidato (g)", "saída (o)"],   # ordem do PyTorch
          "gru": ["reset (r)", "atualização (z)", "candidato (n)"]}
@@ -47,13 +51,27 @@ def pca2(x: np.ndarray) -> tuple[np.ndarray, list[float]]:
     return xc @ vt[:2].T, var[:2].round(3).tolist()
 
 
+def data_summary(meta: dict, dataset: str) -> dict:
+    """Por divisão: corridas (id e rótulo), sequências, voltas, voltas limpas (as do alvo) e janelas (origens t)."""
+    d, _ = load(*dataset_paths(dataset))
+    n = np.diff(d["offsets"])
+    out = {}
+    for split in ("train", "val", "test"):
+        seqs = d["seq_split"] == split
+        rows = np.repeat(seqs, n)
+        out[split] = {"races": [[r, meta["race_labels"].get(r, r)] for r in meta["splits"][split]],
+                      "sequences": int(seqs.sum()), "laps": int(rows.sum()), "clean_laps": int(d["y_mask"][rows].sum()),
+                      "windows": int((d["win_split"] == split).sum())}
+    return out
+
+
 def build(run_dir: Path) -> Path:
     ck = torch.load(run_dir / "model.pt", weights_only=False)
     meta = ck["dataset_meta"]
     members = ck.get("members", [ck])
     sds = [m["state_dict"] for m in members]
     args = members[0]["model_args"]
-    cell, hidden, context = args["cell"], args["hidden"], args["context"]
+    cell, hidden, context = args.get("cell", "gru"), args["hidden"], args["context"]   # a v0 (GRU) não gravava a célula
     sd = sds[0]
     n = lambda *keys: int(sum(sd[k].numel() for k in keys if k in sd))
     ng = len(GATES[cell])
@@ -96,7 +114,8 @@ def build(run_dir: Path) -> Path:
         names = meta["vocabs"][c]
         xy, var = pca2(w) if w.shape[1] > 2 else (w, [None, None])
         embeddings[c] = {"names": names, "x": np.round(xy[:, 0], 4).tolist(), "y": np.round(xy[:, 1], 4).tolist(),
-                         "explained": var, "dims": int(w.shape[1]), "pca": w.shape[1] > 2}
+                         "explained": var, "dims": int(w.shape[1]), "pca": w.shape[1] > 2,
+                         "vectors": np.round(w, 4).tolist()}       # os vetores aprendidos, para a aba Extras
 
     out = {"run": run_dir.name, "cell": cell, "hidden": hidden, "context": context, "gates_order": GATES[cell],
            "members": len(sds), "params_member": total, "params_total": total * len(sds), "layers": layers,
@@ -104,7 +123,8 @@ def build(run_dir: Path) -> Path:
                         "static_x": meta["static_x"]},
            "horizon": meta["horizon"], "min_context": meta["min_context"],
            "target_normalization": members[0]["config"].get("target_normalization"),
-           "encoder": enc, "decoder": dec, "embeddings": embeddings, "embedding_member": 1}
+           "encoder": enc, "decoder": dec, "embeddings": embeddings, "embedding_member": 1,
+           "data": data_summary(meta, members[0]["config"].get("dataset", "dataset"))}
     path = run_dir / "model_card.json"
     path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     return path

@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<!-- A célula LSTM por dentro, volta a volta (aba Extras). Dados: runs/<run>/trace.json (modeling/model_trace.py),
+     um piloto por vez; o Python troca /*__TRACE__*/null e /*__META__*/null. -->
+<style>
+  :root { --bg:#0d1117; --panel:#161b22; --line:#30363d; --ink:#e6edf3; --ink2:#c9d1d9; --muted:#7d8590; --lstm:#199e70;
+          --amber:#d29922; --blue:#3987e5; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink2); font:13px system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .bar { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; padding:6px 2px 10px; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .seg button { background:transparent; color:var(--ink2); border:0; padding:5px 11px; cursor:pointer; font:inherit; }
+  .seg button.on { background:#1f6f54; color:#fff; }
+  button.play { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:5px 12px;
+                cursor:pointer; font:inherit; min-width:92px; }
+  input[type=range] { width:260px; accent-color:var(--lstm); }
+  select { background:var(--panel); color:var(--ink2); border:1px solid var(--line); border-radius:6px; padding:4px; font:inherit; }
+  .info { color:var(--ink); font-weight:600; }
+  .flag { color:var(--amber); font-weight:600; margin-left:6px; }
+  svg { display:block; width:100%; height:auto; user-select:none; }
+  svg text { fill:var(--ink2); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .t-title { fill:var(--ink); font-weight:600; font-size:13px; }
+  .t-small { font-size:11px; fill:var(--muted); }
+  .t-mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:12px; fill:var(--ink2); }
+  .wire { fill:none; stroke:#56606b; stroke-width:1.6; }
+  .flow { fill:none; stroke:var(--lstm); stroke-width:2; stroke-dasharray:5 7; animation:dash 1.1s linear infinite; opacity:.85; }
+  .flow.mem { stroke:var(--amber); }
+  .flow.rec { stroke:#56606b; stroke-dasharray:3 6; }
+  @keyframes dash { to { stroke-dashoffset:-24; } }
+  .node { fill:var(--panel); stroke:#8b949e; stroke-width:1.4; }
+  .box { fill:var(--panel); stroke:var(--line); stroke-width:1.4; rx:8; }
+  .box.gate { stroke:var(--lstm); }
+  .u { stroke:var(--bg); stroke-width:1; cursor:crosshair; }
+  .u.hl { stroke:#ffffff; stroke-width:2; }
+  .click { cursor:pointer; }
+  .legend span { display:inline-block; width:10px; height:10px; border-radius:2px; margin:0 4px 0 10px; vertical-align:-1px; }
+  .note { color:var(--muted); font-size:12px; margin:2px 2px 8px; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="seg" id="mode"><button data-m="enc" class="on">Encoder · volta t</button><button data-m="dec">Decoder · passo k</button></div>
+  <button class="play" id="play">▶ Rodar</button>
+  <label>volta <input type="range" id="lap" min="0" max="1" step="1" value="0"></label>
+  <label id="kwrap" style="display:none">passo <input type="range" id="step" min="0" max="9" step="1" value="0" style="width:140px"></label>
+  <select id="speed"><option value="1400">devagar</option><option value="800" selected>normal</option><option value="350">rápido</option></select>
+  <span class="info" id="info"></span>
+</div>
+<div class="note" id="note"></div>
+<svg id="cell" viewBox="0 0 1200 580"></svg>
+<svg id="bottom" viewBox="0 0 1200 250"></svg>
+<svg id="timeline" viewBox="0 0 1200 132"></svg>
+<div class="note legend">Cores: <span style="background:#7ee8c2"></span>portão aberto (perto de 1) <span style="background:#0d1117;border:1px solid #30363d"></span>fechado (perto de 0)
+  <span style="background:#e3a03a"></span>valor positivo <span style="background:#3987e5"></span>negativo. Passe o mouse numa célula de qualquer grade para seguir aquela unidade pelos portões.</div>
+
+<script>
+const T = /*__TRACE__*/null;
+const META = /*__META__*/null;
+const NS = "http://www.w3.org/2000/svg";
+const H = META.hidden, HOR = META.horizon, NOBS = META.n_observed;
+const FEATS = META.features;                         // [{name, pt, kind}] observadas e depois conhecidas
+const n = T.laps.length;
+const S = { li: Math.min(20, n - 2), mode: "enc", k: 0, hover: null, playing: null };
+
+// ---------------------------------------------------------------- cores e formatos
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const hex = c => "#" + c.map(v => v.toString(16).padStart(2, "0")).join("");
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const SEQ = ["#0d1117", "#14533f", "#199e70", "#7ee8c2"].map(rgb);
+const NEG = rgb("#3987e5"), MID = rgb("#1c2128"), POS = rgb("#e3a03a");
+function seq01(v) {
+  v = Math.max(0, Math.min(1, v)) * 3; const i = Math.min(2, Math.floor(v));
+  return hex(mix(SEQ[i], SEQ[i + 1], v - i));
+}
+function div(v, lim) { const t = Math.max(-1, Math.min(1, v / lim)); return hex(t < 0 ? mix(MID, NEG, -t) : mix(MID, POS, t)); }
+const num = (v, k = 2) => (v < 0 ? "−" : "") + Math.abs(v).toFixed(k).replace(".", ",");
+function lapStr(s) {
+  if (s == null || isNaN(s)) return "—";
+  const m = Math.floor(s / 60); return `${m}:${(s - 60 * m).toFixed(3).padStart(6, "0")}`;
+}
+function raw(f, v) {
+  if (v == null) return "—";
+  switch (f.kind) {
+    case "pct": return (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1).replace(".", ",") + "%";
+    case "s": return num(v, 2) + " s";
+    case "pos": return "P" + Math.round(v);
+    case "temp": return num(v, 1) + " °C";
+    case "hum": return num(v, 0) + "%";
+    case "bool": return v >= 0.5 ? "sim" : "não";
+    case "prog": return Math.round(v * 100) + "%";
+    default: return String(Math.round(v));
+  }
+}
+const COMP = { SOFT: "#f85149", MEDIUM: "#d29922", HARD: "#e6edf3", INTERMEDIATE: "#3fb950", WET: "#2f81f7" };
+const COMP_PT = { SOFT: "macio", MEDIUM: "médio", HARD: "duro", INTERMEDIATE: "intermediário", WET: "chuva" };
+
+// ---------------------------------------------------------------- SVG
+function el(parent, tag, attrs = {}, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) setText(e, text);
+  parent.appendChild(e); return e;
+}
+// "c_{t−1}" vira c com t−1 subscrito (tspan com dy, que todo navegador aceita)
+function setText(e, s) {
+  if (e.tagName !== "text" || !s.includes("_{")) { e.textContent = s; return; }
+  while (e.firstChild) e.removeChild(e.firstChild);
+  let low = false;
+  for (const part of s.split(/(_\{[^}]*\})/)) {
+    if (!part) continue;
+    const sub = part.startsWith("_{");
+    const t = document.createElementNS(NS, "tspan");
+    t.textContent = sub ? part.slice(2, -1) : part;
+    if (sub) { t.setAttribute("font-size", "75%"); if (!low) { t.setAttribute("dy", "3"); low = true; } }
+    else if (low) { t.setAttribute("dy", "-3"); low = false; }
+    e.appendChild(t);
+  }
+}
+const grids = {};                                    // id -> {cells, kind}
+function grid(svg, id, x, y, kind, size = 11) {
+  const g = el(svg, "g"); const cells = [];
+  for (let u = 0; u < H; u++) {
+    const r = el(g, "rect", { x: x + (u % 8) * size, y: y + Math.floor(u / 8) * size, width: size - 1, height: size - 1,
+                              rx: 1.5, class: "u", "data-u": u });
+    const t = el(r, "title");
+    r.addEventListener("mouseenter", () => { S.hover = u; render(); });
+    r.addEventListener("mouseleave", () => { S.hover = null; render(); });
+    cells.push([r, t]);
+  }
+  grids[id] = { cells, kind };
+}
+function paint(id, vals, label) {
+  const g = grids[id];
+  g.cells.forEach(([r, t], u) => {
+    const v = vals[u];
+    r.setAttribute("fill", g.kind === "gate" ? seq01(v) : div(v, g.kind === "c" ? 2 : 1));
+    r.classList.toggle("hl", S.hover === u);
+    t.textContent = `${label} · unidade ${u + 1}: ${num(v, 2)}`;
+  });
+}
+const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+const C100 = a => a.map(v => v / 100);
+
+// ---------------------------------------------------------------- célula (montada uma vez)
+const cell = document.getElementById("cell");
+el(cell, "text", { x: 14, y: 22, class: "t-title", id: "in-title" }, "");
+el(cell, "text", { x: 14, y: 40, class: "t-small", id: "in-sub" }, "");
+const rows = FEATS.map((f, j) => {
+  const y = 56 + j * 13.4;
+  const lab = el(cell, "text", { x: 14, y: y + 9.5, "font-size": 11 }, f.pt);
+  const val = el(cell, "text", { x: 196, y: y + 9.5, "font-size": 11, "text-anchor": "end", class: "t-mono" }, "");
+  const sq = el(cell, "rect", { x: 202, y, width: 11, height: 11, rx: 2 });
+  const tt = el(sq, "title");
+  return { lab, val, sq, tt };
+});
+el(cell, "text", { x: 14, y: 476, "font-size": 11, class: "t-small" }, `+ contexto (${T.static.context.length}), igual em todas as voltas`);
+T.static.context.forEach((v, j) => {
+  const r = el(cell, "rect", { x: 14 + j * 12.5, y: 482, width: 11, height: 11, rx: 2, fill: div(v, 1) });
+  el(r, "title", {}, `contexto ${j + 1}: ${num(v, 3)}`);
+});
+el(cell, "text", { x: 14, y: 512, "font-size": 11, class: "t-small" }, "padronizado: (valor − média) / desvio do treino");
+
+// fios
+const P = (d, cls) => el(cell, "path", { d, class: cls });
+P("M352,110 L414,110", "flow mem"); P("M436,110 L579,110", "flow mem"); P("M601,110 L678,110", "flow mem");
+P("M770,110 L1000,110", "flow mem"); P("M860,110 L860,172", "flow mem");
+P("M425,320 L425,121", "flow"); P("M535,320 L535,210 L579,210", "flow"); P("M645,320 L645,210 L601,210", "flow");
+P("M590,199 L590,121", "flow"); P("M755,320 L755,265 L849,265", "flow"); P("M860,198 L860,254", "flow");
+P("M871,265 L880,265", "flow"); P("M240,470 L760,470", "flow");
+for (const x of [425, 535, 645, 755]) P(`M${x},470 L${x},420`, "flow");
+P("M306,490 L306,470", "flow");
+P("M924,287 L924,560 L306,560 L306,536", "flow rec");
+el(cell, "text", { x: 615, y: 574, "text-anchor": "middle", class: "t-small" }, "h_{t} volta como h_{t−1} no passo seguinte (a recorrência)");
+el(cell, "text", { x: 250, y: 462, class: "t-small" }, "[x_{t} ; h_{t−1}] → W·x + U·h + b, um bloco por portão");
+// nós
+const node = (x, y, s, r = 11) => { el(cell, "circle", { cx: x, cy: y, r, class: "node" }); el(cell, "text", { x, y: y + 4.5, "text-anchor": "middle", "font-size": s.length > 1 ? 10 : 14, fill: "#e6edf3" }, s); };
+node(425, 110, "×"); node(590, 110, "+"); node(590, 210, "×"); node(860, 185, "tanh", 14); node(860, 265, "×");
+// grades
+el(cell, "text", { x: 262, y: 80, class: "t-title" }, "c_{t−1}"); el(cell, "text", { x: 312, y: 80, class: "t-small" }, "memória");
+grid(cell, "cprev", 262, 88, "c");
+el(cell, "text", { x: 437, y: 158, class: "t-small" }, "f ⊙ c_{t−1}: o que fica");
+grid(cell, "fc", 437, 164, "c", 10);
+el(cell, "text", { x: 604, y: 146, class: "t-small" }, "i ⊙ g: o que entra");
+grid(cell, "ig", 604, 152, "c", 10);
+el(cell, "text", { x: 680, y: 80, class: "t-title" }, "c_{t}"); el(cell, "text", { x: 706, y: 80, class: "t-small" }, "nova memória");
+grid(cell, "c", 680, 88, "c");
+el(cell, "text", { x: 880, y: 160, class: "t-small" }, "tanh(c_{t})");
+grid(cell, "tc", 880, 166, "h", 10);
+el(cell, "text", { x: 882, y: 238, class: "t-title" }, "h_{t}"); el(cell, "text", { x: 906, y: 238, class: "t-small" }, "saída");
+grid(cell, "h", 882, 244, "h");
+el(cell, "text", { x: 262, y: 548, class: "t-small" }, "h_{t−1}");
+grid(cell, "hprev", 262, 492, "h");
+const GATES = [["f", "esquecimento", "σ", 425], ["i", "entrada", "σ", 535], ["g", "candidato", "tanh", 645], ["o", "saída", "σ", 755]];
+const gateMean = {};
+for (const [k, name, fn, cx] of GATES) {
+  el(cell, "rect", { x: cx - 50, y: 320, width: 100, height: 100, class: "box gate" });
+  el(cell, "text", { x: cx - 42, y: 338, class: "t-title" }, `${k} · ${name}`);
+  grid(cell, k, cx - 44, 346, k === "g" ? "h" : "gate");
+  gateMean[k] = el(cell, "text", { x: cx - 42, y: 412, class: "t-small" }, "");
+  el(cell, "text", { x: cx + 42, y: 412, class: "t-small", "text-anchor": "end" }, fn);
+}
+el(cell, "text", { x: 1000, y: 104, class: "t-small" }, "c_{t} →");
+el(cell, "text", { x: 1000, y: 118, class: "t-small" }, "passo seguinte");
+// painel da conta
+el(cell, "rect", { x: 990, y: 150, width: 205, height: 300, class: "box" });
+const RO = [];
+for (let j = 0; j < 15; j++) RO.push(el(cell, "text", { x: 1002, y: 172 + j * 18.5, class: j === 0 ? "t-title" : "t-mono" }, ""));
+
+// ---------------------------------------------------------------- decoder e saída (embaixo)
+const bottom = document.getElementById("bottom");
+el(bottom, "text", { x: 8, y: 18, class: "t-title", id: "dec-title" }, "");
+el(bottom, "text", { x: 8, y: 34, class: "t-small" }, "cada coluna é um passo do decoder: as médias dos portões e o h das 32 unidades; clique para abrir na célula");
+const decCols = [];
+for (let k = 0; k < HOR; k++) {
+  const x0 = 10 + k * 56;
+  const g = el(bottom, "g", { class: "click" });
+  g.addEventListener("click", () => { S.mode = "dec"; S.k = k; syncControls(); render(); });
+  const frame = el(g, "rect", { x: x0, y: 42, width: 52, height: 202, rx: 6, fill: "#161b22", stroke: "#30363d" });
+  const lab = el(g, "text", { x: x0 + 26, y: 57, "text-anchor": "middle", "font-size": 11 }, `t+${k + 1}`);
+  const bars = ["f", "i", "o"].map((gk, j) => {
+    el(g, "text", { x: x0 + 9 + j * 14 + 3, y: 104, "text-anchor": "middle", class: "t-small" }, gk);
+    return el(g, "rect", { x: x0 + 6 + j * 14, y: 92, width: 10, height: 0, fill: "#199e70" });
+  });
+  const cells = [];
+  for (let u = 0; u < H; u++) cells.push(el(g, "rect", { x: x0 + 6 + (u % 4) * 10, y: 112 + Math.floor(u / 4) * 15, width: 9, height: 14, rx: 1 }));
+  const out = el(g, "text", { x: x0 + 26, y: 70, "text-anchor": "middle", class: "t-small" }, "");
+  decCols.push({ frame, lab, bars, cells, out });
+}
+el(bottom, "text", { x: 590, y: 18, class: "t-title" }, "Saída: linear 32 → 3 em cada passo, vezes a referência");
+el(bottom, "text", { x: 590, y: 34, class: "t-small", id: "out-sub" }, "");
+const chart = el(bottom, "g");
+
+// ---------------------------------------------------------------- linha do tempo
+const tl = document.getElementById("timeline");
+const TX0 = 50, TX1 = 1190, tx = i => TX0 + (TX1 - TX0) * i / Math.max(n - 1, 1);
+(function buildTimeline() {
+  const times = T.lap_time.map((v, i) => (T.clean[i] ? v : null)).filter(v => v != null);
+  const lo = Math.min(...times) - 0.3, hi = Math.max(...times) + 0.3;
+  const ty = v => 12 + 56 * (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo));
+  el(tl, "text", { x: 4, y: 20, class: "t-small" }, "tempo");
+  el(tl, "text", { x: 4, y: 90, class: "t-small" }, "portões");
+  T.neutralised.forEach((sc, i) => { if (sc) el(tl, "rect", { x: tx(i) - 5, y: 6, width: 10, height: 118, fill: "rgba(125,133,144,0.16)" }); });
+  T.pit_in.forEach((p, i) => { if (p) el(tl, "line", { x1: tx(i), x2: tx(i), y1: 6, y2: 124, stroke: "#7d8590", "stroke-dasharray": "3 3" }); });
+  T.lap_time.forEach((v, i) => {
+    if (v == null) return;
+    const c = COMP[T.compound[i]] || "#e6edf3";
+    el(tl, "circle", { cx: tx(i), cy: ty(v), r: 3, fill: T.clean[i] ? c : "none", stroke: c });
+  });
+  const gy = v => 124 - 44 * v;
+  for (const [k, col] of [["f", "#d29922"], ["i", "#199e70"], ["o", "#3987e5"]]) {
+    const pts = T.enc[k].map((a, i) => `${tx(i).toFixed(1)},${gy(mean(a) / 100).toFixed(1)}`).join(" ");
+    el(tl, "polyline", { points: pts, fill: "none", stroke: col, "stroke-width": 1.6 });
+  }
+  el(tl, "text", { x: TX1, y: 82, "text-anchor": "end", class: "t-small" }, "médias: f (âmbar) · i (verde) · o (azul)");
+  const hit = el(tl, "rect", { x: TX0 - 8, y: 0, width: TX1 - TX0 + 16, height: 132, fill: "transparent", class: "click" });
+  hit.addEventListener("click", ev => {
+    const p = tl.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
+    const x = p.matrixTransform(tl.getScreenCTM().inverse()).x;
+    S.li = Math.max(0, Math.min(n - 2, Math.round((x - TX0) / (TX1 - TX0) * (n - 1)))); syncControls(); render();
+  });
+})();
+const cursor = el(tl, "line", { y1: 2, y2: 128, stroke: "#e6edf3", "stroke-width": 1.4 });
+
+// ---------------------------------------------------------------- estado de um passo
+function stepData() {
+  const li = S.li, d = T.dec[li];
+  if (S.mode === "enc") {
+    const prev = li === 0 ? { c: C100(T.static.c0), h: C100(T.static.h0) }
+                          : { c: C100(T.enc.c[li - 1]), h: C100(T.enc.h[li - 1]) };
+    return { x: T.x[li], rawv: T.raw[li], lap: li, prev, cur: Object.fromEntries(["i", "f", "g", "o", "c", "h"].map(k => [k, C100(T.enc[k][li])])) };
+  }
+  const k = Math.min(S.k, d.i.length - 1);
+  const prev = k === 0 ? { c: C100(T.enc.c[li]), h: C100(T.enc.h[li]) } : { c: C100(d.c[k - 1]), h: C100(d.h[k - 1]) };
+  return { x: T.x[li + 1 + k], rawv: T.raw[li + 1 + k], lap: li + 1 + k, prev, k,
+           cur: Object.fromEntries(["i", "f", "g", "o", "c", "h"].map(key => [key, C100(d[key][k])])) };
+}
+
+function render() {
+  const li = S.li, d = T.dec[li], sd = stepData(), dec = S.mode === "dec";
+  const lapNo = T.laps[sd.lap];
+  // barra de informação
+  const comp = T.compound[sd.lap];
+  document.getElementById("info").innerHTML =
+    `${dec ? `Decoder, passo ${sd.k + 1}: volta ${lapNo} (prevista da volta ${T.laps[li]})` : `Volta ${lapNo}`} · ` +
+    `pneu ${COMP_PT[comp] || comp}, ${T.tyre_life[sd.lap]} volta${T.tyre_life[sd.lap] === 1 ? "" : "s"} · ${lapStr(T.lap_time[sd.lap])}` +
+    (T.position[sd.lap] ? ` · P${T.position[sd.lap]}` : "") +
+    (T.pit_in[sd.lap] ? '<span class="flag">entrada no box</span>' : "") +
+    (T.pit_out[sd.lap] ? '<span class="flag">saída do box</span>' : "") +
+    (T.neutralised[sd.lap] ? '<span class="flag">SC/VSC</span>' : "");
+  document.getElementById("note").textContent = dec
+    ? "No decoder, a entrada de cada passo tem só as 11 variáveis conhecidas da volta futura (pneu, paradas, progresso) e o contexto; o estado inicial é o (h, c) do encoder ao fim da volta t."
+    : "No encoder, cada volta entra com as 30 variáveis e o contexto; a célula atualiza a memória c e a saída h, que seguem para a volta seguinte.";
+  // entradas
+  setText(document.getElementById("in-title"), dec ? `x: o que o decoder recebe (volta ${lapNo})` : `x_{t}: o que a rede recebe na volta ${lapNo}`);
+  document.getElementById("in-sub").textContent = dec ? "observadas: o futuro não é observado (cinza)" : "valor bruto · cor: valor padronizado";
+  FEATS.forEach((f, j) => {
+    const r = rows[j], off = dec && j < NOBS;
+    const z = sd.x[j];
+    r.lab.setAttribute("fill", off ? "#484f58" : "#c9d1d9");
+    r.val.textContent = off ? "" : raw(f, sd.rawv[j]);
+    r.sq.setAttribute("fill", off ? "#21262d" : div(z, 2.5));
+    r.tt.textContent = off ? `${f.pt}: não entra no decoder` : `${f.pt}: ${raw(f, sd.rawv[j])} · padronizado ${num(z, 2)}`;
+  });
+  // grades
+  const c = sd.cur, p = sd.prev;
+  const fc = c.f.map((v, u) => v * p.c[u]), ig = c.i.map((v, u) => v * c.g[u]), tc = c.c.map(Math.tanh);
+  paint("cprev", p.c, "c anterior"); paint("hprev", p.h, "h anterior");
+  paint("f", c.f, "f"); paint("i", c.i, "i"); paint("g", c.g, "g"); paint("o", c.o, "o");
+  paint("fc", fc, "f ⊙ c anterior"); paint("ig", ig, "i ⊙ g"); paint("c", c.c, "c"); paint("tc", tc, "tanh(c)"); paint("h", c.h, "h");
+  for (const k of ["f", "i", "g", "o"]) gateMean[k].textContent = `média ${num(mean(c[k]), 2)}`;
+  // a conta de uma unidade (ou das médias)
+  const u = S.hover;
+  const pick = a => (u == null ? mean(a) : a[u]);
+  const L = [];
+  L.push(u == null ? "Média das 32 unidades" : `Unidade ${u + 1}`);
+  L.push(`f = ${num(pick(c.f))}   i = ${num(pick(c.i))}`);
+  L.push(`g = ${num(pick(c.g))}   o = ${num(pick(c.o))}`);
+  L.push(`c_{t−1} = ${num(pick(p.c))}`);
+  if (u == null) {
+    L.push("c_{t} = f⊙c_{t−1} + i⊙g"); L.push(`média de c_{t} = ${num(mean(c.c))}`);
+    L.push("h_{t} = o ⊙ tanh(c_{t})"); L.push(`média de h_{t} = ${num(mean(c.h))}`);
+    L.push(""); L.push("Passe o mouse numa célula");
+    L.push("para ver a conta de uma");
+    L.push("unidade, número a número.");
+  } else {
+    L.push("c_{t} = f·c_{t−1} + i·g");
+    L.push(`  = ${num(c.f[u])}·${num(p.c[u])} + ${num(c.i[u])}·${num(c.g[u])}`);
+    L.push(`  = ${num(c.c[u])}`);
+    L.push("h_{t} = o·tanh(c_{t})");
+    L.push(`  = ${num(c.o[u])}·${num(Math.tanh(c.c[u]))} = ${num(c.h[u])}`);
+    L.push(""); L.push(c.f[u] > 0.8 ? "esquecimento alto: guarda" : c.f[u] < 0.2 ? "esquecimento baixo: apaga" : "esquecimento médio");
+    L.push(c.i[u] > 0.8 ? "entrada alta: escreve" : c.i[u] < 0.2 ? "entrada baixa: não escreve" : "entrada média");
+  }
+  if (dec) {
+    const q = d.q[sd.k], e = d.ens[sd.k];
+    L.push(""); L.push(`saída: p50 ${lapStr(q[1])}`);
+    L.push(`faixa ${lapStr(q[0])}–${lapStr(q[2])}`);
+  }
+  RO.forEach((t, j) => setText(t, L[j] || ""));
+  // decoder desenrolado
+  document.getElementById("dec-title").textContent = `Decoder desenrolado a partir do fim da volta ${T.laps[li]}`;
+  decCols.forEach((col, k) => {
+    const ok = k < d.i.length;
+    col.frame.setAttribute("stroke", dec && sd.k === k ? "#7ee8c2" : "#30363d");
+    col.frame.setAttribute("opacity", ok ? 1 : 0.3);
+    col.lab.textContent = ok ? `v${T.laps[li + 1 + k]}` : "fim";
+    col.out.textContent = ok ? lapStr(d.q[k][1]).slice(0, 6) : "";
+    ["f", "i", "o"].forEach((gk, j) => {
+      const m = ok ? mean(d[gk][k]) / 100 : 0;
+      col.bars[j].setAttribute("height", (24 * m).toFixed(1)); col.bars[j].setAttribute("y", (92 - 24 * m).toFixed(1));
+      col.bars[j].setAttribute("fill", gk === "f" ? "#d29922" : gk === "i" ? "#199e70" : "#3987e5");
+    });
+    col.cells.forEach((r, uu) => r.setAttribute("fill", ok ? div(d.h[k][uu] / 100, 1) : "#161b22"));
+  });
+  drawChart(li, d, dec ? sd.k : null);
+  cursor.setAttribute("x1", tx(li)); cursor.setAttribute("x2", tx(li));
+}
+
+function drawChart(li, d, kSel) {
+  while (chart.firstChild) chart.removeChild(chart.firstChild);
+  const X0 = 640, X1 = 1185, Y0 = 52, Y1 = 225;
+  const back = 6, first = Math.max(0, li - back + 1), steps = d.q.length;
+  const idx = []; for (let i = first; i <= li + steps; i++) idx.push(i);
+  const vals = [];
+  idx.forEach(i => { if (T.lap_time[i] != null && T.clean[i]) vals.push(T.lap_time[i]); });
+  d.q.forEach(q => vals.push(q[0], q[2])); d.ens.forEach(q => vals.push(q[1]));
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.08 + 0.05; lo -= pad; hi += pad;
+  const xs = i => X0 + (X1 - X0) * (i - first) / Math.max(idx.length - 1, 1);
+  const ys = v => Y1 - (Y1 - Y0) * (v - lo) / (hi - lo);
+  for (let j = 0; j <= 4; j++) {
+    const v = lo + (hi - lo) * j / 4;
+    el(chart, "line", { x1: X0, x2: X1, y1: ys(v), y2: ys(v), stroke: "#21262d" });
+    el(chart, "text", { x: X0 - 6, y: ys(v) + 4, "text-anchor": "end", class: "t-small" }, lapStr(v).slice(0, 7));
+  }
+  el(chart, "line", { x1: xs(li), x2: xs(li), y1: Y0 - 6, y2: Y1, stroke: "#7d8590", "stroke-dasharray": "3 3" });
+  el(chart, "text", { x: xs(li) + 4, y: Y0 - 2, class: "t-small" }, `origem: fim da volta ${T.laps[li]}`);
+  const band = d.q.map((q, k) => `${xs(li + 1 + k)},${ys(q[2])}`).concat(d.q.map((q, k) => `${xs(li + 1 + k)},${ys(q[0])}`).reverse());
+  el(chart, "polygon", { points: band.join(" "), fill: "rgba(25,158,112,0.22)" });
+  el(chart, "polyline", { points: d.q.map((q, k) => `${xs(li + 1 + k)},${ys(q[1])}`).join(" "), fill: "none", stroke: "#199e70", "stroke-width": 2 });
+  el(chart, "polyline", { points: d.ens.map((q, k) => `${xs(li + 1 + k)},${ys(q[1])}`).join(" "), fill: "none", stroke: "#e6edf3", "stroke-width": 1.4, "stroke-dasharray": "5 4" });
+  idx.forEach(i => {
+    const v = T.lap_time[i]; if (v == null || v < lo || v > hi) return;
+    const c = COMP[T.compound[i]] || "#e6edf3";
+    const circ = el(chart, "circle", { cx: xs(i), cy: ys(v), r: 4, fill: T.clean[i] ? c : "none", stroke: c, "stroke-width": 1.4 });
+    el(circ, "title", {}, `volta ${T.laps[i]}: ${lapStr(v)}${T.clean[i] ? "" : " (não limpa)"}`);
+  });
+  if (kSel != null) {
+    const q = d.q[kSel];
+    el(chart, "circle", { cx: xs(li + 1 + kSel), cy: ys(q[1]), r: 6, fill: "none", stroke: "#7ee8c2", "stroke-width": 2 });
+  }
+  document.getElementById("out-sub").textContent =
+    "faixa e linha verde: p10–p90 e p50 desta semente · tracejado: média das 5 redes (a previsão publicada) · pontos: tempos reais";
+}
+
+// ---------------------------------------------------------------- controles
+const lapIn = document.getElementById("lap"), stepIn = document.getElementById("step");
+lapIn.max = n - 2;
+function syncControls() {
+  lapIn.value = S.li; stepIn.max = T.dec[S.li].q.length - 1; S.k = Math.min(S.k, stepIn.max); stepIn.value = S.k;
+  document.getElementById("kwrap").style.display = S.mode === "dec" ? "" : "none";
+  document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.m === S.mode));
+}
+lapIn.addEventListener("input", () => { S.li = +lapIn.value; syncControls(); render(); });
+stepIn.addEventListener("input", () => { S.k = +stepIn.value; render(); });
+document.querySelectorAll("#mode button").forEach(b => b.addEventListener("click", () => { S.mode = b.dataset.m; syncControls(); render(); }));
+const playBtn = document.getElementById("play");
+function tick() {
+  if (S.mode === "enc") { S.li = S.li >= n - 2 ? 0 : S.li + 1; }
+  else { const m = T.dec[S.li].q.length - 1; S.k = S.k >= m ? 0 : S.k + 1; }
+  syncControls(); render();
+}
+function stop() { clearInterval(S.playing); S.playing = null; playBtn.textContent = "▶ Rodar"; }
+playBtn.addEventListener("click", () => {
+  if (S.playing) return stop();
+  S.playing = setInterval(tick, +document.getElementById("speed").value); playBtn.textContent = "⏸ Pausar";
+});
+document.getElementById("speed").addEventListener("change", () => { if (S.playing) { stop(); playBtn.click(); } });
+syncControls(); render();
+</script>
+</body>
+</html>

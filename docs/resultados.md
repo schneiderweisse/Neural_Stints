@@ -15,8 +15,10 @@ runs/<modelo>_<aaaammdd>_s<semente>/     ex.: runs/gru_20261104_s1/
   predictions.parquet  a tabela padrão de previsões
   metrics.json         o resumo das métricas, calculado a partir da tabela
   model.pt             pesos e normalização, usados na previsão ao vivo (só redes)
-  model_card.json      a ficha do modelo para o painel: camadas e parâmetros, pesos por portão e embeddings
-                       (modeling.model_card; o painel e a demo não abrem o model.pt)
+  model_card.json      a ficha do modelo para o painel: camadas e parâmetros, pesos por portão, embeddings
+                       e o tamanho de cada divisão (modeling.model_card; o painel e a demo não abrem o model.pt)
+  trace.json           só LSTM: uma semente rodada passo a passo numa corrida de teste, com entradas, portões,
+                       memória, saída e o decoder de cada volta (modeling.model_trace; aba Extras)
   backtest.html        relatório interativo contra o ingênuo em corridas do teste (modeling.backtest)
   backtest_drivers.csv erro por piloto no backtest
   backtest_summary.json resumo do backtest por corrida
@@ -566,7 +568,7 @@ Leitura:
 
 ## Duelos
 
-`modeling/duels.py` projeta o gap entre dois carros com as previsões da GRU e dá a volta em que o carro de trás deve chegar a menos de 1 s do da frente (a disputa), com uma janela de 80%. `modeling/duels_backtest.py` mede isso nas corridas de validação e teste e nas previsões feitas ao vivo em São Paulo, contra o ingênuo (ritmo médio das 3 últimas voltas limpas de cada um), e grava `runs/duels_<data>/metrics.json`.
+`modeling/duels.py` projeta o gap entre dois carros com as previsões da rede e dá a volta em que o carro de trás deve chegar a menos de 1 s do da frente (a disputa), com uma janela de 80%. `modeling/duels_backtest.py` mede isso nas corridas de validação e teste e nas previsões feitas ao vivo em São Paulo, contra o ingênuo (ritmo médio das 3 últimas voltas limpas de cada um), e grava `runs/duels_<data>/metrics.json`. Desde 6/12, ele mede as duas redes com as mesmas situações e a largura em uso (s = 0,5); a tabela abaixo é a da GRU, e a da LSTM vem em seguida.
 
 | Corridas | Situações | Disputas reais | Precisão GRU (ingênuo) | Recall GRU (ingênuo) | A ±1 volta GRU (ingênuo) | Na janela de 80% | Brier GRU (taxa fixa) |
 |---|---|---|---|---|---|---|---|
@@ -575,6 +577,15 @@ Leitura:
 | São Paulo, previsões feitas ao vivo, pneu liso | 160 | 50% | 84% (78%) | 66% (65%) | 74% (73%) | 80% | 0,166 (0,250) |
 
 Precisão: das disputas previstas nas 10 voltas seguintes (probabilidade de 50% ou mais), quantas aconteceram. Recall: das disputas que aconteceram, quantas foram previstas. "A ±1 volta": entre as previstas que aconteceram, a parte cuja volta real ficou a até 1 volta da prevista. A largura da janela foi escolhida na validação.
+
+A LSTM com regulamento (`lstm_20261120_ens5`, `runs/duels_20261206`), nas mesmas situações:
+
+| Corridas | Situações | Disputas reais | Precisão LSTM (ingênuo) | Recall LSTM (ingênuo) | A ±1 volta LSTM (ingênuo) | Na janela de 80% | Brier LSTM (taxa fixa) |
+|---|---|---|---|---|---|---|---|
+| Validação | 809 | 41% | 80% (74%) | 52% (55%) | 77% (70%) | 82% | 0,161 (0,241) |
+| Teste | 515 | 38% | 82% (75%) | 79% (71%) | 84% (76%) | 94% | 0,116 (0,235) |
+
+As duas redes empatam na detecção: no teste, a LSTM tem o menor Brier (0,116 contra 0,120), e a GRU, o menor erro da volta (0,70 contra 0,88 volta). Na validação da LSTM, a largura que cobre 80% também seria s = 0,5 (82%), então a largura em uso serve às duas.
 
 ### Las Vegas: duelos previstos e duelos em curso (`modeling/duel_replay.py`)
 

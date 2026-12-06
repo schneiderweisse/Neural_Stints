@@ -2,8 +2,8 @@
 
 Roda no navegador com stlite (Streamlit em WebAssembly), sem servidor. Tem as mesmas abas do painel
 completo (dashboard/), menos a parte ao vivo: as corridas gravadas, o Replay (corrida pela telemetria e
-duelos previstos pela rede), os Stints, o modelo ao vivo por dentro (LSTM) e o ajuste do primeiro modelo
-(GRU e Tarefas A e B). A leitura do f1-dash durante
+duelos previstos pela rede), os Stints, o modelo ao vivo por dentro (LSTM), o ajuste do primeiro modelo
+(GRU e Tarefas A e B) e a LSTM volta a volta, portão a portão (Extras). A leitura do f1-dash durante
 as sessões e a aba Mapa, que só funciona ao vivo, ficam no painel completo.
 
 No site, este arquivo vira demo_app.py na raiz de app.zip, ao lado de dashboard/, live/, modeling/ e
@@ -19,7 +19,7 @@ import streamlit as st
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from dashboard import layout, live_tab, lstm_tab, model_tab, replay_tab, stints_tab, tasks_tab  # noqa: E402
+from dashboard import extras_tab, layout, live_tab, lstm_tab, model_tab, replay_tab, stints_tab, tasks_tab  # noqa: E402
 
 REPO = "https://github.com/schneiderweisse/Neural_Stints"
 
@@ -35,8 +35,10 @@ st.markdown(f"<div class='demo-note'>Demonstração do painel, rodando inteirame
             "Catar e de Las Vegas em time-lapse no mapa, "
             "pela telemetria, acompanhando um piloto, e os duelos que a rede previu, com o que aconteceu de fato. "
             "Em <b>Stints</b>, um stint de um piloto (o médio de Verstappen em Las Vegas, por exemplo), com os tempos reais "
-            "e a projeção da rede. <b>LSTM</b> abre o modelo ao vivo: arquitetura, portões, embeddings, treino e "
-            "avaliação. <b>GRU</b> e <b>Tarefas A e B</b> mostram o primeiro modelo nas corridas de validação e teste. "
+            "e a projeção da rede. <b>LSTM</b> abre o modelo ao vivo: arquitetura, portões, embeddings, treino e teste, "
+            "e a avaliação do ritmo e dos duelos. <b>GRU</b> mostra o primeiro modelo do mesmo jeito, e <b>Tarefas A e "
+            "B</b>, os dois tipos de previsão nas corridas de validação e teste. Em <b>Extras</b>, a LSTM por dentro numa "
+            "corrida de teste: os embeddings, os dados que entram e a célula volta a volta, portão a portão. "
             f"Relatório da corrida: <a href='{live_tab.RACE_REPORT}'>GP de São Paulo</a>. "
             f"Código e documentação: <a href='{REPO}'>github.com/schneiderweisse/Neural_Stints</a>."
             "</div>", unsafe_allow_html=True)
@@ -45,7 +47,7 @@ st.markdown(f"<div class='demo-note'>Demonstração do painel, rodando inteirame
 layout.keep_widget_state()
 SECTIONS = {"Corridas gravadas": lambda: live_tab.render(demo=True), "Replay": replay_tab.render,
             "Stints": stints_tab.render, "LSTM": lstm_tab.render, "GRU": model_tab.render,
-            "Tarefas A e B": tasks_tab.render}
+            "Tarefas A e B": tasks_tab.render, "Extras": extras_tab.render}
 SECTIONS[layout.section_nav(list(SECTIONS))]()
 
 layout.footer()

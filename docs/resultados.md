@@ -270,6 +270,34 @@ Leitura:
   - Ele perde na volta seguinte (h1): o seu nível de piloto:corrida é a média de todas as voltas limpas até `t`, e não o ritmo das últimas voltas.
   - Ganha nos horizontes longos e depois da parada (tarefa B), porque sabe o efeito do pneu novo e do composto.
 
+### Validação sem Madring
+
+Madring (2026_14) entrou no calendário em 2026 e não está no vocabulário de circuitos da rede, então entra como `<unk>`. É a corrida mais difícil da validação para todos os modelos e tem um quarto das voltas dela. As escolhas foram refeitas sem ela, com as previsões já gravadas de cada run e a mesma regra de cada bateria (média da pinball de validação por semente). Nada foi retreinado: a parada antecipada continua sendo a que usou a validação com Madring.
+
+| Escolha | Com Madring | Sem Madring |
+|---|---|---|
+| GRU, 12 configurações (`sweep_20261106`, divisão de 3) | estado 32, dropout 0,1, taxa 0,001 (pinball 0,2070) | a mesma (0,1783) |
+| LSTM, 4 configurações (`cells_20261120`) | estado 32, dropout 0,1 (0,2057) | a mesma (0,1776) |
+| Eras de regulamento, 5 estratégias (`eras_20261120`) | `pooled_noreg` (0,2023) | a mesma, com as 5 na mesma ordem (0,1732) |
+| Célula × regulamento, 4 casas | GRU sem regulamento (0,2023) | a mesma, com as 4 na mesma ordem (0,1732) |
+
+Ensembles nas mesmas voltas (33.507 de validação, 24.848 sem Madring e 8.659 em Madring):
+
+| Modelo | MAE val. (s) | MAE val. sem Madring (s) | MAE em Madring (s) | Cobertura val. / sem Madring |
+|---|---:|---:|---:|---:|
+| Ingênuo | 0,783 | 0,711 | 0,988 | — |
+| Linear misto | 0,772 | 0,670 | 1,064 | 75,2% / 79,2% |
+| LightGBM | 0,597 | 0,518 | 0,825 | 71,4% / 76,1% |
+| LSTM com regulamento (ao vivo) | 0,569 | 0,491 | 0,794 | 78,6% / 83,7% |
+| GRU com regulamento | 0,582 | 0,499 | 0,821 | 79,3% / 85,1% |
+| GRU sem regulamento | 0,565 | 0,484 | 0,800 | 77,8% / 83,1% |
+| LSTM sem regulamento | 0,581 | 0,510 | 0,787 | 75,9% / 80,3% |
+
+Leitura:
+- **Nenhuma escolha muda.** Entre as configurações que não foram escolhidas, a ordem da busca da GRU se mexe, mas a primeira continua a mesma. Nos ensembles, a ordem das redes também se mantém, menos a troca entre a GRU com regulamento e a LSTM sem regulamento, que não decidiu nada.
+- **Madring puxa a cobertura para baixo.** Lá, o intervalo de 80% cobre 64% das voltas na LSTM e 63% na GRU. Nas outras três corridas, fica entre 81% e 91%. Sem Madring, a cobertura de validação (84%) fica perto da do teste (87%).
+- **Trocar Madring por Barcelona não serve.** Barcelona 2026 é a etapa 7 e está no treino. A troca poria uma corrida posterior no treino e quebraria a ordem cronológica da divisão.
+
 ### Calibração dos quantis
 
 A previsão quantílica existe desde a v0: a rede sai com p10, p50 e p90, treinada com a perda pinball, e p10 ≤ p50 ≤ p90 por construção. Se os quantis estão certos, 10% das voltas reais ficam abaixo do p10, 80% entre p10 e p90 e 10% acima do p90.

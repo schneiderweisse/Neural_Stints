@@ -4,6 +4,15 @@ Registro do que foi feito e decidido em cada dia de trabalho, da entrada mais re
 
 ## 6 de dezembro de 2026
 
+### Validação sem Madring
+
+- **A dúvida:** Madring entrou no calendário em 2026 e está na validação. A ideia era trocá-la por Barcelona.
+- **Por que não trocar:** Barcelona 2026 é a etapa 7 e está no treino. Pôr Madring (etapa 14) no treino e validar na 7 quebraria a ordem cronológica da divisão. Também exigiria retreinar todas as baterias.
+- **A checagem:** as escolhas foram refeitas sem Madring, com as previsões já gravadas e a regra de cada bateria (média da pinball de validação por semente). Nenhuma muda: a configuração da GRU e a da LSTM, a estratégia das eras e a casa do fatorial célula × regulamento. As tabelas estão em [resultados.md](resultados.md#validação-sem-madring).
+- **Madring é a corrida mais difícil:** a LSTM erra 0,79 s lá, contra 0,49 s nas outras três. O intervalo de 80% cobre 64% das voltas. Sem ela, a cobertura de validação sobe de 79% para 84%, perto dos 87% do teste.
+- **O circuito novo:** Madring não está no vocabulário da rede e entra como `<unk>`. A validação mede o caso de um circuito que a rede nunca viu.
+- **Apresentação:** o roteiro e o texto de apoio citam Madring como circuito novo, com essa checagem.
+
 ### Pistas espelhadas no Replay e no Mapa
 
 - **Problema:** o traçado de Yas Marina aparecia invertido no Replay, correndo no sentido horário. A pista real corre no anti-horário.
